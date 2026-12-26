@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.jig/
+/.env
+/dist/*.pyz
+/dist/*.pyz.sha256
+.vscode/
+.idea/

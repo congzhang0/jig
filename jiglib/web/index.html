@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Make a wish · jig</title>
+<style>
+__STYLE__
+</style></head><body data-access="__ACCESS__">
+
+<div class="login" id="login" hidden><div class="lcard">
+  <div class="brand"><span class="mark"></span>jig</div>
+    <h1>Sign in to your wishes</h1>
+  <form id="lform" novalidate>
+    <label class="field">Email<input id="lemail" autocomplete="username" placeholder="__PLACEHOLDER__" spellcheck="false" autofocus></label>
+    <label class="field" id="lpwrap" hidden>Admin password<input id="lpass" type="password" autocomplete="current-password"></label>
+    <button class="btn primary" id="lgo" type="submit">Sign in</button>
+    <div class="lerr" id="lerr" role="alert"></div>
+  </form>
+    <div class="lfoot">Sign in with your administrator or team account.</div>
+</div></div>
+
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <a class="brand" href="#/" aria-label="jig · Wishes"><span class="mark"></span>jig</a>
+    <span class="chip" id="readmode" hidden>Read-only</span>
+    <button class="btn primary" id="new"><span aria-hidden="true">✦</span> Make a wish</button>
+    <div class="search"><input id="q" placeholder="Search wishes" spellcheck="false" aria-label="Search wishes"></div>
+    <div class="eyebrow"><span id="listhead">Wishes</span><span id="listcount"></span></div>
+    <nav id="list"></nav>
+    <div class="me"><span class="avatar" id="avatar"></span><div class="who"><b id="meemail"></b><span id="merole"></span></div>
+      <button class="icon" id="settingsbtn" title="Settings" aria-label="Settings" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button class="icon" id="logout" title="Sign out" aria-label="Sign out"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div>
+  </aside>
+  <main class="main">
+    <section id="home" hidden>
+            <header class="ph"><h1 id="htitle">Your wishes</h1><div class="filters" id="hstats" role="group" aria-label="Filter by status"></div></header>
+            <div class="alert warn" id="setupbanner" hidden><b id="setuptitle">Agent harness not detected</b><span id="setupbody"></span> <a class="lnk" href="#/settings">Open Settings</a></div>
+            <div class="card" style="overflow-x:auto"><table class="tbl" id="htable"><thead><tr><th>Wish</th><th class="owner hide">Owner</th><th class="hide">Type</th><th>Status</th>
+                <th>Verification</th><th class="hide">Updated</th></tr></thead><tbody id="hrows"></tbody></table>
+                <div class="hempty" id="hempty" hidden><b id="emptytitle">No wishes yet</b>
+                    <button class="btn primary" id="new3">Make your first wish</button><button class="btn" id="clearfilters" hidden>Clear filters</button></div></div>
+    </section>
+
+    <section id="create" hidden>
+            <header class="ph"><div><div class="crumbs"><a href="#/">Wishes</a><span>/</span>New wish</div><h1>Make a wish</h1></div></header>
+      <div class="card form">
+                <div><div class="seg" id="ckind" role="group" aria-label="Wish type"></div></div>
+                <label class="field">What would you like jig to deliver?<textarea id="cgoal" required></textarea>
+                  <small id="cvnote" hidden>Include duration, episode count, format and sound. Generative footage uses the optional ComfyUI pipeline configured on the runner; specify which reference images may be uploaded.</small></label>
+                <details id="cgates"><summary>Acceptance criteria &amp; strictness (optional)</summary>
+                    <div class="cgatesbody">
+                      <textarea id="ccriteria" aria-label="Acceptance criteria" placeholder="What must be true? Include filenames, limits, examples or things that must not change."></textarea>
+                      <label class="field">Required consecutive acceptance reviews
+                        <select id="creviews">
+                          <option value="3" selected>3 — Strict (default, best for unattended runs)</option>
+                          <option value="2">2 — Standard (balanced cost &amp; rigor)</option>
+                          <option value="1">1 — Fast (single receipt-verified review)</option>
+                        </select></label>
+                    </div></details>
+                <div class="field">Starting material
+                    <div><div class="seg" id="csrc" role="group" aria-label="Starting material"><button type="button" data-src="empty" class="on">None</button><button type="button" data-src="upload">Upload</button><button type="button" data-src="folder" id="csrcfolder">Local folder</button></div></div>
+                    <div class="drop" id="cdrop" hidden><b id="cdroptitle">Drop files, a folder or a ZIP</b>
+                        <span id="cdropsub"><button type="button" class="linkbtn" id="cpickfiles">Choose files or ZIP</button> · <button type="button" class="linkbtn" id="cpickdir">Choose folder</button></span>
+                        <input type="file" id="cdir" webkitdirectory multiple hidden><input type="file" id="cfiles" multiple hidden></div>
+                    <input id="cfolder" aria-label="Local folder path" placeholder="/path/to/my-project" spellcheck="false" hidden>
+                    <small id="csrcnote" hidden>Works on a copy. The original stays unchanged.</small></div>
+                <div class="row2">
+                    <label class="field">Name<input id="cname" placeholder="Weekly review" spellcheck="false" maxlength="300" required><small id="cpath"></small></label>
+                    <label class="field">Model<select id="cmodel"></select><small id="cmodelnote"></small></label>
+                </div>
+                <div class="actions"><span class="err" id="cerr" role="alert"></span><a class="btn ghost" href="#/">Cancel</a><button class="btn primary" id="cgo" title="Ctrl + Enter">Make a wish</button></div>
+      </div>
+    </section>
+
+    <section id="settings" hidden>
+      <header class="ph"><div><div class="crumbs"><a href="#/">Wishes</a><span>/</span>Settings</div><h1>Settings</h1></div>
+        <button class="btn ghost" id="srecheck" type="button">Recheck environment</button></header>
+      <div class="sgrid">
+        <section class="card form">
+          <div class="head"><div class="eyebrow">Environment health</div><span class="count" id="scfgpath"></span></div>
+          <div class="diag" id="sdiag"></div>
+          <div class="alert warn" id="senvnote" hidden><b>Environment overrides</b><span id="senvlist"></span></div>
+        </section>
+
+        <section class="card form">
+          <div class="head"><div class="eyebrow">Agent harness &amp; model gateway</div></div>
+          <div class="row2">
+            <label class="field">Agent harness<select id="sharness"></select><small id="sharnessdesc">Agent harness used for maker, reviewer and specialist sessions.</small></label>
+            <label class="field">Preferred model (optional)<input id="smodel" placeholder="Leave blank for harness default" spellcheck="false"><small>Override default model name when available.</small></label>
+          </div>
+          <label class="field" id="shcmdwrap" hidden>Custom harness command<input id="shcmd" placeholder="my-agent-wrapper --headless" spellcheck="false"><small>Invoked when Agent harness is Custom command. Reads prompt from stdin; receives role in JIG_ROLE.</small></label>
+          <div class="row2">
+            <label class="field">Custom API gateway URL (optional)<input id="sgateway" placeholder="https://api.example.com" spellcheck="false"><small>Optional LLM API proxy (e.g. LiteLLM, OpenRouter, or self-hosted gateway). Leave blank to use your local harness setup.</small></label>
+            <label class="field"><span class="flabel">Gateway API key <span class="chip" id="sapibadge" hidden>Configured</span></span>
+              <div class="secretrow"><input id="sapikey" type="password" autocomplete="new-password" placeholder="Write-only; stored in ~/.jig/config.json (0600)">
+                <button class="btn ghost" id="sclearapi" type="button" hidden>Clear</button></div>
+              <small>Secrets are never read back to the browser.</small></label>
+          </div>
+        </section>
+
+        <section class="card form">
+          <div class="head"><div class="eyebrow">Workspace &amp; notifications</div></div>
+          <div class="row2">
+            <label class="field">Default workspace folder<input id="sworkspace" placeholder="~/jig-missions" spellcheck="false"><small>Where new dashboard wishes are created.</small></label>
+            <label class="field">Notification format<select id="swhfmt"></select><small>Payload format sent when a wish is fulfilled or via --notify.</small></label>
+          </div>
+          <label class="field"><span class="flabel">Webhook URL <span class="chip" id="swhbadge" hidden>Configured</span></span>
+            <div class="secretrow"><input id="swhurl" type="password" autocomplete="new-password" placeholder="https://hooks.slack.com/services/...">
+              <button class="btn ghost" id="stestwh" type="button">Send test</button>
+              <button class="btn ghost" id="sclearwh" type="button" hidden>Clear</button></div>
+            <small>Stored privately on this machine. Leave blank to keep the existing URL.</small></label>
+        </section>
+
+        <section class="card form">
+          <details id="sadvanced">
+            <summary><span class="eyebrow">Team &amp; media (optional)</span></summary>
+            <div class="sadvbody">
+              <div class="row2">
+                <label class="field">Team auth service URL<input id="sauthurl" placeholder="Leave blank for single-user mode" spellcheck="false"><small>Optional endpoint that provisions per-user gateway keys.</small></label>
+                <label class="field">Auth endpoint path<input id="sauthendpoint" placeholder="/api/jig/auth" spellcheck="false"></label>
+              </div>
+              <div class="row2">
+                <label class="field">Default email domain<input id="sdomain" placeholder="example.com" spellcheck="false"><small>Allows colleagues to sign in with just their username.</small></label>
+                <label class="field">Administrator email<input id="sadmin" placeholder="admin@localhost" spellcheck="false"><small>Set password with <code>--set-admin-password</code> in a terminal.</small></label>
+              </div>
+              <div class="field">ComfyUI media profiles<div class="count" id="scomfy"></div><small>Configure JSON workflow profiles under <code>~/.jig/comfy/default.json</code> (mode 0600).</small></div>
+            </div>
+          </details>
+        </section>
+      </div>
+      <div class="actions sfoot"><span class="err" id="serr" role="alert"></span><a class="btn ghost" href="#/">Back</a><button class="btn primary" id="ssave" type="button">Save settings</button></div>
+    </section>
+
+    <div class="loading" id="loading" hidden role="status"><span class="spin"></span><span>Loading wish…</span></div>
+
+    <section id="view" hidden>
+      <header class="vh">
+                <div style="min-width:0"><div class="crumbs"><a href="#/">‹ Wishes</a></div>
+          <h1 id="vname"></h1><div class="chips" id="vchips"></div></div>
+                <div class="vact"><a class="btn dl" id="adownload" title="Project, checks and report">Download ZIP</a><button class="btn primary" id="aresume">Resume</button><button class="btn" id="agoal">Change wish</button><button class="btn ghost" id="acancel">Stop</button></div>
+      </header>
+            <div class="alerts" id="alerts" role="status"></div>
+            <div class="card hero" id="hero">
+        <div style="min-width:0"><div class="eyebrow">Wish</div><div class="goal clamp" id="goal"></div><button class="more" id="goalmore" hidden>Show all</button>
+          <div class="meta" id="meta"></div></div>
+                <div class="facts" id="facts"></div>
+                <section id="briefbox" hidden>
+                    <div class="eyebrow">Deliverables</div><p id="outcome"></p><div id="outputs"></div><div id="assumptions"></div>
+                    <ul id="measurements" aria-label="Media inspection"></ul>
+                    <details id="reqbox"><summary id="reqtitle"></summary><ol id="requirements"></ol><ul id="bindings"></ul></details>
+                </section>
+      </div>
+      <div class="grid">
+                <section class="card s2 first" id="livecard">
+          <div class="head"><div class="phase" id="phase" role="status"><span class="dot"></span><div><b id="phasename"></b> <span id="phasesub"></span></div></div><span class="timer" id="timer" hidden></span></div>
+          <div class="meters" id="meters"></div>
+          <div class="said" id="said" hidden></div>
+          <div class="tabs" role="group" aria-label="Session activity"><button data-tab="steps" class="on">Steps</button><button data-tab="shell">Shell</button><button data-tab="agents">Subagents<em id="agcount">0</em></button></div>
+          <div class="pane" id="p-steps" data-tail="1"></div>
+          <div class="pane term" id="p-shell" data-tail="1" hidden></div>
+          <div class="pane" id="p-agents" hidden></div>
+        </section>
+                <div class="rail first" id="rail">
+                    <section class="card" id="checkcard"><div class="head"><div class="eyebrow">Checks</div><span class="count" id="checkcount"></span></div>
+                        <div class="tiles" id="tiles"></div><div class="fails" id="fails"></div></section>
+                    <section class="card" id="plancard"><div class="head"><div class="eyebrow">Plan</div><span class="count" id="plancount"></span></div>
+                        <div class="bar planbar" id="planbar" hidden><i></i></div><ol class="plan" id="plan"></ol></section>
+                </div>
+        <section class="card s3" id="project"><div class="head"><div class="eyebrow" id="projtitle">Project</div><span class="count" id="projcount"></span></div>
+          <div class="proj" id="proj"><nav class="ftree" id="ftree"></nav><div class="fview"><div class="fhead"><b id="fpath"></b><span id="fsize"></span>
+            <div class="seg" id="fmode" hidden><button data-mode="preview" class="on">Preview</button><button data-mode="source">Source</button></div>
+            <a class="icon" id="fraw" title="Download this file" aria-label="Download this file">⬇</a><button class="icon" id="ffull" title="Full screen (Esc leaves it)" aria-label="Full screen">⤢</button></div>
+            <div class="fbody" id="fbody"></div></div></div></section>
+                <section class="card s3" id="verdictbox" hidden><div class="head"><div class="eyebrow">Last review</div><span class="vbadge" id="vbadge"></span></div>
+                    <div class="md verdict" id="verdict"></div></section>
+      </div>
+            <details class="card notes" id="runbox"><summary><span class="eyebrow">Run details</span><span class="count" id="usage"></span></summary>
+                <div class="grid">
+                    <section class="card s3" id="chartcard"><div class="head"><div class="eyebrow">Check history</div>
+                        <div class="legend"><span style="--c:var(--good)">Passing</span><span style="--c:var(--total)">All checks</span></div></div>
+                        <div class="chart" id="chart"></div></section>
+                    <section class="card s2" id="sesscard"><div class="head"><div class="eyebrow">Activity</div><span class="count" id="sesscount"></span></div><div class="hist" id="hist"></div></section>
+                    <section class="card" id="commitcard"><div class="head"><div class="eyebrow">Git changes</div><span class="count" id="commitcount"></span></div><div id="commits"></div>
+                        <div id="chgbox"><div class="head sub2"><div class="eyebrow">Uncommitted · tracked</div><span class="count" id="chgcount"></span></div><div id="changed"></div></div></section>
+                    <section class="card s3" id="notescard"><details class="notes" id="notesbox"><summary><span class="eyebrow">Working notes</span><span class="count" id="notescount">show</span></summary>
+                        <div class="notesb" id="notes"></div></details></section>
+                </div>
+            </details>
+            <footer class="foot"><span id="vpath"></span><button class="btn ghost" id="adelete">Delete wish</button></footer>
+    </section>
+  </main>
+</div>
+
+<dialog class="modal" id="modal" aria-labelledby="mtitle"><div class="card mcard">
+    <h2 id="mtitle">Change wish</h2>
+    <label class="field">Wish<textarea id="mgoal"></textarea><small id="mnote"></small></label>
+    <label class="field" id="mkindwrap">Wish type<select id="mkind"></select></label>
+  <label class="field" id="mmodelwrap">Model<select id="mmodel"></select></label>
+    <div class="actions"><span class="err" id="merr" role="alert"></span><button class="btn ghost" id="mcancel">Cancel</button><button class="btn primary" id="mgo">Start</button></div>
+</div></dialog>
+<dialog class="modal" id="dmodal" aria-labelledby="dtitle"><div class="card mcard">
+  <h2 id="dtitle"></h2><p class="dtext" id="dtext"></p>
+  <label class="field"><span>Type <b id="dname" style="color:var(--ink)"></b> to confirm</span><input id="dconfirm" spellcheck="false" autocomplete="off"></label>
+    <div class="actions"><span class="err" id="derr" role="alert"></span><a class="btn ghost" id="ddl">⬇ Download first</a><button class="btn ghost" id="dcancel">Cancel</button><button class="btn danger solid" id="dgo" disabled>Delete for good</button></div>
+</div></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="off" id="off" hidden>Reconnecting…</div>
+
+<script nonce="__NONCE__">
+__SCRIPT__
+</script></body></html>

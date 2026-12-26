@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        if: matrix.python == '3.13'
+        with:
+          node-version: "22"
+      - name: Install Linux runtime tools (FFmpeg & bubblewrap)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Check dashboard JS syntax
+        if: matrix.python == '3.13'
+        run: node --check jiglib/web/app.js
+      - name: Run unit tests
+        run: python -B -m unittest discover -s tests -v
+      - name: Build and verify single-file jig.pyz
+        run: |
+          python -B build.py
+          python -B build.py --verify
+          python -I -S -B dist/jig.pyz --version
+          python -I -S -B dist/jig.pyz --self-test
+          python -I -S -B dist/jig.pyz --list-harnesses
+      - name: Verify PEP 621 wheel install
+        if: matrix.python == '3.13'
+        shell: bash
+        run: |
+          python -m venv .venv-smoke
+          if [ -x .venv-smoke/Scripts/pip.exe ]; then
+            .venv-smoke/Scripts/pip.exe install .
+            .venv-smoke/Scripts/jig.exe --version
+            .venv-smoke/Scripts/jig.exe --self-test
+          else
+            .venv-smoke/bin/pip install .
+            .venv-smoke/bin/jig --version
+            .venv-smoke/bin/jig --self-test
+          fi
+          rm -rf .venv-smoke

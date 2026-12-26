@@ -1,0 +1,13 @@
+{
+  "harness": "claude",
+  "domain": "corp.example",
+  "admin_email": "admin@corp.example",
+  "auth_url": "https://auth.corp.example",
+  "auth_endpoint": "/api/jig/auth",
+  "gateway_url": "https://gateway.corp.example",
+  "preferred_model": "team-default-model",
+  "model_limits": {
+    "team-default-model": [262144, 32768]
+  },
+  "webhook_format": "teams"
+}
