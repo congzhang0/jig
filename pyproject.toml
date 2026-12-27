@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jig-loop"
-version = "0.1.0"
+version = "0.1.1"
 description = "A zero-dependency, verification-gated autonomous delivery loop around AI agent harnesses."
-readme = "README.md"
+readme = "docs/pypi.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
@@ -47,13 +47,16 @@ jig = "jig:main"
 
 [project.urls]
 Homepage = "https://github.com/congzhang0/jig"
+Documentation = "https://github.com/congzhang0/jig/blob/main/docs/configuration.md"
 Repository = "https://github.com/congzhang0/jig"
 Issues = "https://github.com/congzhang0/jig/issues"
 Changelog = "https://github.com/congzhang0/jig/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
+include-package-data = false
 py-modules = ["jig"]
-packages = ["jiglib"]
+packages = ["jiglib", "jiglib.demo"]
 
 [tool.setuptools.package-data]
-jiglib = ["web/*"]
+jiglib = ["web/index.html", "web/style.css", "web/app.js"]
+"jiglib.demo" = ["orders.csv"]

@@ -292,7 +292,7 @@ def say(root, msg):
 
 
 def lock(root):
-    """One jig per project folder; the lock lasts exactly as long as this process, however it ends."""
+    """One jig per project folder until the runner closes the file or exits."""
     f = open(root / ".jig" / "lock", "a+")
     for _ in range(20):  # the dashboard holds it for an instant whenever it looks whether the mission runs
         try:
@@ -301,6 +301,7 @@ def lock(root):
             return f
         except OSError:
             time.sleep(0.1)
+    f.close()
     raise SystemExit("jig: this wish is already running")
 
 
@@ -390,7 +391,10 @@ def keep(root):
         write(jig / ".gitignore", "*\n")
         say(root, "the .jig folder was wiped: put back as it was before the session")
     if not (jig / "lock").exists():  # the lock held is on a deleted file now: take the new one, or a second jig could start here
+        previous = KEPT.get("lock")
         KEPT["lock"] = lock(root)
+        if previous:
+            previous.close()
     KEPT["files"] = Snapshot([jig / "notes.md", jig / "log.md", jig / "kind", jig / "brief.json", *(jig / "checks").rglob("*")])
     if old:
         old.close()

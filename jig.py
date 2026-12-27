@@ -4,6 +4,7 @@
     jig [--root DIR]                continue it (does nothing if it is already running, or finished)
     jig [--root DIR] --status       show wish status (single wish when in/pointing to one, or all registered wishes)
     jig [--root DIR] --check        run the acceptance checks (add words to run only those whose names contain one)
+    jig --demo                      catch a double-counted order offline, without an agent or project
     jig --web [--host 0.0.0.0]      open the dashboard (local single-user by default; optional team mode on LAN)
     jig --doctor | --init           check environment health, or run the interactive setup wizard
 
@@ -18,7 +19,6 @@ unresolved challenges across sessions.
 """
 
 import argparse
-import atexit
 import os
 import shutil
 import signal
@@ -26,6 +26,7 @@ import sys
 import tempfile
 import time
 import zlib
+from contextlib import ExitStack
 from pathlib import Path
 from zipfile import BadZipFile
 from zipimport import zipimporter
@@ -53,6 +54,7 @@ def parse_args():
     ap = argparse.ArgumentParser(prog="jig", description="Make a wish. jig drives an AI agent harness to deliver it and requires consecutive receipt-verified acceptance reviews (default: 3).")
     ap.add_argument("--version", action="version", version=IDENTITY, help="show the release version and build ID")
     ap.add_argument("--self-test", action="store_true", help="check this installation offline, without opening a project or starting a server")
+    ap.add_argument("--demo", action="store_true", help="try real checks on two sample reports offline (no agent or project needed)")
     ap.add_argument("--doctor", action="store_true", help="inspect Python, agent harnesses, git, FFmpeg, process isolation and configuration")
     ap.add_argument("--init", action="store_true", help="interactive setup wizard writing private ~/.jig/config.json (mode 0600)")
     ap.add_argument("--list-harnesses", action="store_true", help="list registered agent harnesses, availability on PATH and capabilities")
@@ -75,6 +77,8 @@ def parse_args():
     args = ap.parse_args()
     if args.self_test and len(sys.argv) != 2:
         ap.error("use --self-test on its own")
+    if args.demo and len(sys.argv) != 2:
+        ap.error("use --demo on its own")
     if (args.doctor or args.init or args.list_harnesses) and (args.goal or args.check or args.status or args.notify or args.web or args.admin_view or args.set_admin_password or args.reviews):
         ap.error("--doctor, --init and --list-harnesses cannot be combined with wish, status, check or dashboard flags")
     if args.status and (args.goal or args.check or args.notify or args.web or args.admin_view or args.set_admin_password or args.reviews):
@@ -208,6 +212,13 @@ def main():
     args = parse_args()
     if args.self_test:
         return self_test()
+    if args.demo:
+        from jiglib.demo import demo
+
+        try:
+            return demo()
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"jig: demo failed: {error}") from None
     if args.harness:
         from jiglib.harness import get as get_harness
         try:
@@ -320,9 +331,6 @@ def mission_command(root, args):
 
 def run_wish(root, args):
     """Own the project lock and process lifetime across rounds and queued revisions."""
-    from jiglib.runner import begin_goal, loop, notify
-    from jiglib.sessions import forget_baseline
-
     goal = " ".join(args.goal).strip()
     if goal.startswith("@"):
         try:
@@ -336,7 +344,17 @@ def run_wish(root, args):
     if not goal and not (root / ".jig" / "goal.md").exists():
         raise SystemExit(f'jig: no wish here yet; make a wish: python {JIG.name} "..."')
     (root / ".jig" / "checks").mkdir(parents=True, exist_ok=True)
-    runtime.KEPT["lock"] = lock(root)
+    with ExitStack() as cleanup:
+        runtime.KEPT["lock"] = lock(root)
+        # keep() can replace a deleted lock. Release the current one after temp cleanup.
+        cleanup.callback(lambda: runtime.KEPT.pop("lock").close())
+        return _run_locked(root, args, goal, cleanup)
+
+
+def _run_locked(root, args, goal, cleanup):
+    from jiglib.runner import begin_goal, loop, notify
+    from jiglib.sessions import forget_baseline
+
     stop_marker(root).unlink(missing_ok=True)  # any explicit start ends an earlier Stop
     register(root)
     if not goal and not pending_goal(root) and goal_met(goal_log(root)) and current_result(root, load(root / ".jig" / "state.json", {})):
@@ -356,7 +374,7 @@ def run_wish(root, args):
     tmp = os.path.join(tempfile.gettempdir(), f"jig-{root.name}-{zlib.crc32(str(root).encode()):08x}")
     os.environ.update(TMP=tmp, TEMP=tmp, TMPDIR=tmp)  # sessions and checks share one temp folder of the mission's own, emptied before every session
     os.makedirs(tmp, exist_ok=True)
-    atexit.register(shutil.rmtree, tmp, ignore_errors=True)
+    cleanup.callback(shutil.rmtree, tmp, ignore_errors=True)
     write(root / ".jig" / ".gitignore", "*\n")
     if args.kind or goal and not (root / ".jig" / "kind").exists():
         write(root / ".jig" / "kind", (args.kind or "auto") + "\n")

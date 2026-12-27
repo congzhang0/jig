@@ -4,6 +4,19 @@ All notable changes to **jig** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-27
+
+### Added
+- `jig --demo` runs real checks offline on two sample reports, catches a $600 overcount and verifies the source CSV stayed unchanged. No model or account required.
+- [Agent Skill](skills/jig/SKILL.md) for starting, monitoring and checking work from compatible hosts, with distinct instructions for check-only requests.
+- GitHub release assets now include a wheel and a source distribution alongside the reproducible `jig.pyz`. The workflow verifies the source archive against the tested application and uses tag-only PyPI Trusted Publishing.
+
+### Changed
+- The [live quickstart](examples/quickstart/README.md) now copies only the input, not the answer key. The canonical CSV moved to [jiglib/demo/orders.csv](jiglib/demo/orders.csv).
+
+### Fixed
+- Close the project lock after temporary directory cleanup, including on interruption and when replacing a deleted lock.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

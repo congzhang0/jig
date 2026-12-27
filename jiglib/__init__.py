@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from zipimport import zipimporter
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 
 def _installation() -> tuple[Path, Path | None]:
@@ -28,6 +28,7 @@ def holds_jig(root: Path) -> bool:
 
 def check_installation() -> None:
     """Offline smoke test. Do not start a wish, open a port, or load operator credentials."""
+    from importlib.resources import files
     from zipfile import ZipFile
 
     if _PACKAGE is None:
@@ -43,6 +44,10 @@ def check_installation() -> None:
         raise ValueError("default claude harness is not registered")
     if not isinstance(config.DEFAULTS, dict):
         raise ValueError("invalid configuration defaults")
+    demo = files("jiglib.demo")
+    for name in ("orders.csv", "revenue.py"):
+        if not demo.joinpath(name).read_bytes().strip():
+            raise ValueError(f"empty demo resource: {name}")
     page = dashboard.page("installation-test")
     markers = ('nonce="installation-test"', 'data-access="', 'id="login"', 'id="settings"', 'id="readmode"', '@media', 'function renderBrief(')
     if not all(marker in page for marker in markers) or any(key in page for key in ("__STYLE__", "__SCRIPT__", "__ACCESS__", "__PLACEHOLDER__")):

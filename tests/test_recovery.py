@@ -143,6 +143,7 @@ class RecoveryTests(IsolatedWish):
             real_show(root, **fields)
 
         def loop(root):
+            self.assertTrue(runtime.running(root))
             os.kill(os.getpid(), signal.SIGTERM)
             time.sleep(5)
 
@@ -150,6 +151,7 @@ class RecoveryTests(IsolatedWish):
         self.use(patch.object(jig, "show", side_effect=show))
         code = jig.run_wish(self.root, argparse.Namespace(goal=[], kind=None, max_sessions=1))
         self.assertEqual(code, 130)
+        self.assertFalse(runtime.running(self.root))
         self.assertTrue(runtime.read(self.j / "log.md").endswith("stopped by SIGTERM"))
         self.assertEqual(runtime.load(self.j / "state.json", {})["doing"], "stopped")
 

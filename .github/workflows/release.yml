@@ -1,4 +1,4 @@
-name: Release jig.pyz
+name: Release jig
 
 on:
   workflow_dispatch:
@@ -36,6 +36,35 @@ jobs:
         run: |
           python -B build.py --release
           python -B build.py --verify
+      - name: Build wheel from sdist and check PyPI metadata
+        run: |
+          python -m pip install build twine
+          # Isolate imports from the repository's own build.py.
+          python -I -m build --outdir dist/python
+          python -I -m twine check --strict dist/python/*
+      - name: Verify the source distribution against the tested archive
+        run: |
+          mkdir "$RUNNER_TEMP/sdist"
+          tar -xzf dist/python/*.tar.gz -C "$RUNNER_TEMP/sdist" --strip-components=1
+          cd "$RUNNER_TEMP/sdist"
+          python -B build.py --verify "$GITHUB_WORKSPACE/dist/jig.pyz"
+          python -B -m unittest discover -s tests -p test_oss.py -k docs_links -k version_and_visual_assets
+      - name: Exercise the wheel outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          source "$RUNNER_TEMP/smoke/bin/activate"
+          python -m pip install --no-deps dist/python/*.whl
+          cd "$RUNNER_TEMP"
+          python -I -c 'from importlib.metadata import version; from jiglib import __version__; assert version("jig-loop") == __version__'
+          jig --self-test
+          jig --demo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jig-python
+          if-no-files-found: error
+          path: |
+            dist/python/*.whl
+            dist/python/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jig-pyz
@@ -64,6 +93,7 @@ jobs:
           sha256sum -c jig.pyz.sha256
           python -I -B -S jig.pyz --version
           python -I -B -S jig.pyz --self-test
+          python -I -B -S jig.pyz --demo
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -75,10 +105,30 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: jig-pyz
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jig-python
+          path: dist
       - name: Publish the tested bytes, never rebuild or replace an existing release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c jig.pyz.sha256
-          gh release create "$GITHUB_REF_NAME" jig.pyz jig.pyz.sha256 --repo "$GITHUB_REPOSITORY" \
+          gh release create "$GITHUB_REF_NAME" jig.pyz jig.pyz.sha256 dist/*.whl dist/*.tar.gz --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "jig $GITHUB_REF_NAME" --generate-notes
+
+  pypi:
+    needs: publish
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/jig-loop/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jig-python
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

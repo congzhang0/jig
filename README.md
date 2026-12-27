@@ -5,7 +5,7 @@
 <br/>
 
 [![CI](https://github.com/congzhang0/jig/actions/workflows/ci.yml/badge.svg)](https://github.com/congzhang0/jig/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-v0.1.0-42c7a0)](https://github.com/congzhang0/jig/releases/tag/v0.1.0)
+[![Release](https://img.shields.io/github/v/release/congzhang0/jig?color=42c7a0)](https://github.com/congzhang0/jig/releases/latest)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
 [![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero-73aaff)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-c5abfc)](LICENSE)
@@ -13,13 +13,84 @@
 <br/>
 
 **Don't let AI agents grade their own homework.**
-A zero-dependency, verification-gated autonomous delivery loop around CLI agent harnesses. jig snapshots and protects acceptance checks from tampering, runs independent read-only audits, and requires **paired tool receipts** (`Read` / `Bash` / `WebFetch`) for every acceptance claim before declaring done.
+
+jig runs your CLI agent, protects the acceptance checks, and asks fresh reviewers
+to prove their claims with actual tool results before calling the work done.
+
+[Try it offline](#quick-start) · [Use it from your IDE](#use-it-from-your-ide) · [How it works](#how-the-loop-works)
 
 <br/>
 
 <img src="docs/assets/demo.gif" alt="jig autonomous verification loop demo" width="820">
 
 </div>
+
+---
+
+## Quick start
+
+**Catch a $600 mistake.** No agent, API key, or project needed. From this checkout:
+
+```sh
+python jig.py --demo
+```
+
+Once **jig 0.1.1** is on PyPI, skip the checkout with [uv](https://docs.astral.sh/uv/):
+
+```sh
+uvx --from jig-loop jig --demo
+```
+
+```text
+FAIL  revenue
+      Expected 'Net revenue: $5,430.75', got 'Net revenue: $6,030.75'
+```
+
+That's the point: the first sample report counted `ORD-1004` twice. The same
+check passes on the corrected report. jig also verifies that `orders.csv`
+stayed byte-for-byte unchanged. This is a real local check in a temporary
+directory, not a simulated AI review.
+
+### Run on your project
+
+Install from a checkout with `uv tool install .` or `pipx install .`.
+For PyPI releases, use `uv tool install jig-loop` or `pipx install jig-loop`.
+The package is `jig-loop`; the command is `jig`.
+Prefer one file? Download [`jig.pyz`](https://github.com/congzhang0/jig/releases/latest/download/jig.pyz)
+and use `python jig.pyz` in place of `jig` (Python 3.10+).
+
+Live runs use your configured [agent CLI](#supported-harnesses) and can edit
+files and execute commands. From a trusted project directory:
+
+```sh
+jig --doctor
+jig "Fix the failing CSV import and add a regression test."
+```
+
+In another terminal in the same directory, run `jig --status` or `jig --web`.
+Use `jig --check` to rerun existing checks without starting a maker.
+Want a worked example first? [Try the reconciliation sandbox](examples/quickstart/README.md).
+
+### Use it from your IDE
+
+Install the [jig skill](skills/jig/SKILL.md) in a host that supports Agent Skills.
+With the optional [skills CLI](https://github.com/vercel-labs/skills):
+
+```sh
+npx skills add congzhang0/jig --skill jig
+```
+
+For a local checkout, replace `congzhang0/jig` with its directory path.
+Or copy `skills/jig/` into `.claude/skills/` (Claude Code) or `.agents/skills/`
+(Codex, Cursor, Antigravity) in your project. The skill uses the same installed
+`jig` command, not an IDE plugin or a server. Try:
+
+> Use jig to rerun the existing checks for this project. Show what failed, but don't start a maker.
+
+> Use jig to fix the CSV import and add a regression test. Run in the background if supported.
+
+The host handles background tasks. An IDE integration does not replace the
+configured CLI agent needed for a live run.
 
 ---
 
@@ -36,32 +107,6 @@ Most autonomous agent loops stop at *"re-prompt the LLM until it says done."* In
 
 - **Tune rigor vs. token budget** — Default is **3 consecutive receipt-verified reviews** (`--reviews 3`) for unattended overnight work; pass `--reviews 1` for fast, low-cost runs while keeping full check protection and receipt matching.
 - **Zero runtime dependencies** — Pure Python 3.10+ stdlib + vanilla HTML/CSS/JS. Install via `uv`/`pipx` or ship one byte-for-byte reproducible `jig.pyz`. Local-first dashboard (`jig --web`) opens immediately on `127.0.0.1` with zero login wall.
-
----
-
-## Quick start (60 seconds)
-
-**Requirements:** Python 3.10+ and an installed CLI agent harness on `PATH`.
-
-```bash
-# 1. Install CLI (or download single-file jig.pyz from GitHub Releases)
-uv tool install git+https://github.com/congzhang0/jig.git
-# Or from a local clone: uv tool install .  |  pipx install .  |  python build.py
-
-# 2. Check detected harnesses, git, process isolation, and config
-jig --doctor
-
-# 3. Try the 60-second reconciliation sandbox (duplicate IDs, refunds, whitespace traps)
-git clone https://github.com/congzhang0/jig.git && cp -r jig/examples/quickstart /tmp/jig-quickstart
-jig --root /tmp/jig-quickstart --kind data --reviews 1 \
-  "Reconcile orders.csv into report.md with weekly net revenue and an Exceptions table. Keep orders.csv unchanged."
-
-# 4. Inspect status from CLI or open the local dashboard (zero login wall on 127.0.0.1)
-jig --status
-jig --web                      # pass --no-browser over SSH or containers
-```
-
-See [`examples/quickstart/`](examples/quickstart/README.md) for the dataset traps and reference ground truth.
 
 ---
 
@@ -121,7 +166,7 @@ Run `jig --web` to monitor live sessions, check heatmaps, matched tool receipts,
 
 ## Documentation
 
-- [60-Second Quickstart Sandbox](examples/quickstart/README.md) — Runnable reconciliation benchmark with ground truth
+- [Reconciliation sandbox](examples/quickstart/README.md) — Runnable benchmark with ground truth
 - [Harnesses & Multi-Provider Guide](docs/harnesses.md) — Verification tiers, `auto` detection, and custom adapters
 - [Configuration, CLI & Dashboard Reference](docs/configuration.md) — Env vars, `--reviews`, `--status`, team/LAN auth, module map
 - [ComfyUI Media Pipeline](docs/comfyui.md) — Optional config-driven still & video rendering batches

@@ -128,7 +128,8 @@ class JigTests(IsolatedWish):
         with zipfile.ZipFile(app) as archive:
             self.assertEqual(archive.read("__main__.py"), ENTRY.read_bytes())
             for name in archive.namelist():
-                self.assertRegex(name, r"^(__main__\.py|jiglib/\w+\.py|jiglib/web/(index\.html|style\.css|app\.js))$")
+                self.assertRegex(name, r"^(__main__\.py|jiglib/\w+\.py|jiglib/web/(index\.html|style\.css|app\.js)"
+                                       r"|jiglib/demo/(__init__\.py|revenue\.py|orders\.csv))$")
         self.assertEqual(self.cli("--help", entry=app), self.cli("--help"))
         self.assertIn("holds jig.pyz", self.cli("--max-sessions", "0", "wish", entry=app, root=app.parent, code=1))
         self.cli("--max-sessions", "0", "Write a report", entry=app, code=1)

@@ -27,6 +27,7 @@ FILES = (
     "jiglib/checks.py", "jiglib/panel.py", "jiglib/sessions.py", "jiglib/runner.py",
     "jiglib/views.py", "jiglib/dashboard.py", "jiglib/admin.py", "jiglib/media.py",
     "jiglib/comfy.py", "jiglib/production.py",
+    "jiglib/demo/__init__.py", "jiglib/demo/revenue.py", "jiglib/demo/orders.csv",
     "jiglib/web/index.html", "jiglib/web/style.css", "jiglib/web/app.js",
 )
 
@@ -63,7 +64,7 @@ def overlay_inputs(overlay: Path | None) -> dict[str, bytes]:
 def inputs(overlay: Path | None = None) -> dict[str, bytes]:
     """Discovery can stop a build but must never add anything to the allowlist."""
     found = {p.relative_to(SOURCE).as_posix() for p in (SOURCE / "jiglib").rglob("*")
-             if p.suffix in (".py", ".js", ".html", ".css") and p.is_file()}
+             if p.suffix in (".py", ".js", ".html", ".css", ".csv") and p.is_file()}
     mismatch = (found | {"jig.py"}) ^ set(FILES)
     if mismatch or len(set(FILES)) != len(FILES):
         raise ValueError(f"check build.FILES for missing, unexpected or duplicate files: {sorted(mismatch)}")

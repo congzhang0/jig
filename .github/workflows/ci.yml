@@ -44,19 +44,20 @@ jobs:
           python -B build.py --verify
           python -I -S -B dist/jig.pyz --version
           python -I -S -B dist/jig.pyz --self-test
+          python -I -S -B dist/jig.pyz --demo
           python -I -S -B dist/jig.pyz --list-harnesses
       - name: Verify PEP 621 wheel install
         if: matrix.python == '3.13'
         shell: bash
         run: |
-          python -m venv .venv-smoke
-          if [ -x .venv-smoke/Scripts/pip.exe ]; then
-            .venv-smoke/Scripts/pip.exe install .
-            .venv-smoke/Scripts/jig.exe --version
-            .venv-smoke/Scripts/jig.exe --self-test
+          python -m venv "$RUNNER_TEMP/smoke"
+          if [ -x "$RUNNER_TEMP/smoke/Scripts/pip.exe" ]; then
+            source "$RUNNER_TEMP/smoke/Scripts/activate"
           else
-            .venv-smoke/bin/pip install .
-            .venv-smoke/bin/jig --version
-            .venv-smoke/bin/jig --self-test
+            source "$RUNNER_TEMP/smoke/bin/activate"
           fi
-          rm -rf .venv-smoke
+          python -m pip install --no-deps .
+          cd "$RUNNER_TEMP"
+          jig --version
+          jig --self-test
+          jig --demo

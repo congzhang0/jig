@@ -39,7 +39,8 @@ Settings resolve from highest to lowest priority:
 | `--root DIR` | Target project directory (default: current working directory) |
 | `--kind MODE` | Deliverable mode: `auto` (default), `code`, `writing`, `research`, `data`, `design`, `3d`, `video`, `mixed` |
 | `--harness NAME` | Override agent harness for this run (`auto`, `claude`, `codex`, `gemini`, `opencode`, `command`) |
-| `--check [WORDS...]` | Run acceptance checks standalone without starting a model session (optional substring filter) |
+| `--demo` | Run two prepared reports through real checks in a temporary directory, offline. Use alone. Exit 0 means the first report failed as expected and the second passed. |
+| `--check [WORDS...]` | Rerun existing checks without a maker. Python checks execute project code; Markdown judges may use a model. Optional substring filters select checks, not full acceptance. |
 | `--status` | Show wish status (detailed report inside or with `--root`, or a table of all registered wishes) |
 | `--max-sessions N` | Cap maker/reviewer sessions (excluding specialists, judges, and transient retries) |
 | `--reviews N` | Consecutive acceptance reviews required before declaring done (`1`–`5`, default `3`; tamper-protected in `.jig/reviews`) |
@@ -71,6 +72,7 @@ Settings resolve from highest to lowest priority:
 | Module | Responsibility |
 | --- | --- |
 | `jig.py` | CLI entry point (`--doctor`, `--init`, `--list-harnesses`, `--status`, `--check`, `--web`) and mission lifecycle |
+| `jiglib/demo/` | Offline reconciliation example, input CSV and independent revenue check |
 | `jiglib/runtime.py` | Process isolation (`bwrap` / Job Objects), file locks, atomic snapshots, log tailing |
 | `jiglib/config.py` | Private `config.json`, overlay defaults, validation, environment diagnostics |
 | `jiglib/harness.py` | Harness registry (`auto` + `claude`, `codex`, `gemini`, `opencode`, `command`) and event normalization |

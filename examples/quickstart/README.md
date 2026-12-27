@@ -1,35 +1,38 @@
-# 60-Second Quickstart Sandbox
+# Reconciliation sandbox
 
-This tiny dataset ([`orders.csv`](orders.csv)) contains four classic traps that single-pass AI agents frequently mishandle or gloss over:
+Run `jig --demo` for an offline example with two prepared reports. To watch a
+real agent write a report from scratch, use the same [orders.csv](../../jiglib/demo/orders.csv)
+in a fresh directory. Copy only the CSV, not this answer key.
+
+## Live run
+
+With jig and a configured agent CLI on `PATH`, run the following in a POSIX shell:
+
+```sh
+jig --doctor
+work=$(mktemp -d) && echo "Project: $work" &&
+  curl -fsSL https://raw.githubusercontent.com/congzhang0/jig/main/jiglib/demo/orders.csv -o "$work/orders.csv" &&
+  jig --root "$work" --kind data --reviews 1 \
+    "Reconcile orders.csv into report.md with weekly net revenue (deduplicate order IDs, exclude cancelled rows, include refunds, trim whitespace) and an Exceptions table. Keep orders.csv unchanged."
+```
+
+From a local checkout, replace the `curl` command with `cp jiglib/demo/orders.csv "$work/"`.
+Omit `--reviews 1` for the default three consecutive acceptance reviews.
+Runtime and model cost depend on your agent. Use the printed project path
+as `work` if monitoring from another terminal.
+
+```sh
+jig --root "$work" --status
+jig --root "$work" --check
+jig --root "$work" --web
+```
+
+## What to look for
 
 1. **Duplicate order ID**: `ORD-1004` appears twice (`600.00` each) — must be flagged as an exception and counted once.
 2. **Trailing whitespace in status**: `ORD-1005` has `"paid "` instead of `"paid"`.
 3. **Negative refund row**: `ORD-1007` has `status=refund`, `amount_usd=-120.00` — must reduce net revenue.
 4. **Cancelled rows**: `ORD-1003` (`400.00`) and `ORD-1008` (`310.00`) must be excluded from net revenue.
-
-## Run it with jig
-
-Copy this folder to a scratch directory (so the repo stays clean) and launch jig:
-
-```bash
-cp -r examples/quickstart /tmp/jig-quickstart
-
-# Fast tryout (1 receipt-verified acceptance review)
-jig --root /tmp/jig-quickstart --kind data --reviews 1 \
-  "Reconcile orders.csv into report.md with weekly net revenue (deduplicate duplicate order_ids, exclude cancelled rows, include refunds, trim whitespace) and an Exceptions table. Keep orders.csv unchanged."
-
-# Or strict unattended mode (default: 3 consecutive receipt-verified reviews)
-jig --root /tmp/jig-quickstart --kind data \
-  "Reconcile orders.csv into report.md with weekly net revenue (deduplicate duplicate order_ids, exclude cancelled rows, include refunds, trim whitespace) and an Exceptions table. Keep orders.csv unchanged."
-```
-
-Inspect progress or results anytime:
-
-```bash
-jig --root /tmp/jig-quickstart --status
-jig --root /tmp/jig-quickstart --check
-jig --web
-```
 
 ## Reference ground truth
 

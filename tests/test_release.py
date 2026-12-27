@@ -29,7 +29,8 @@ class ReleaseTests(IsolatedWish):
         self.assertIn(digest, self.python(ENTRY.with_name("build.py"), "--verify", self.app))
         with zipfile.ZipFile(self.app) as archive:
             expected = {"__main__.py", "jiglib/web/app.js", "jiglib/web/style.css", "jiglib/web/index.html"}
-            expected.update(p.relative_to(ENTRY.parent).as_posix() for p in (ENTRY.parent / "jiglib").glob("*.py"))
+            expected.add("jiglib/demo/orders.csv")
+            expected.update(p.relative_to(ENTRY.parent).as_posix() for p in (ENTRY.parent / "jiglib").rglob("*.py"))
             self.assertCountEqual(archive.namelist(), expected)
             self.assertIsNone(archive.testzip())
             js = archive.read("jiglib/web/app.js").decode()
@@ -85,12 +86,55 @@ class ReleaseTests(IsolatedWish):
         self.assertFalse((self.j / "goal.md").exists())
 
     def test_incomplete_archive_is_not_healthy(self):
-        broken = self.root / "incomplete.pyz"
-        with zipfile.ZipFile(broken, "x") as archive:
-            for name, data in build.inputs().items():
-                if name != "jiglib/web/style.css":
-                    archive.writestr(name, data)
-        self.assertIn("installation check failed", self.python("-I", "-S", broken, "--self-test", code=1))
+        contents = build.inputs()
+        for missing in ("jiglib/web/style.css", "jiglib/demo/orders.csv", "jiglib/demo/revenue.py"):
+            with self.subTest(missing=missing):
+                broken = self.root / "incomplete.pyz"
+                with zipfile.ZipFile(broken, "w") as archive:
+                    for name, data in contents.items():
+                        if name != missing:
+                            archive.writestr(name, data)
+                self.assertIn("installation check failed", self.python("-I", "-S", broken, "--self-test", code=1))
+
+    def test_demo_runs_real_checks_outside_the_callers_project(self):
+        build.build(self.app)
+        (self.j / "checks/trap.py").write_text("raise SystemExit('wrong project')", encoding="utf-8")
+        csv = self.root / "orders.csv"
+        csv.write_bytes(b"unrelated")
+        for cmd in ((ENTRY,), ("-I", "-S", self.app)):
+            with self.subTest(cmd=cmd):
+                out = self.python(*cmd, "--demo")
+                self.assertLess(out.index("FAIL  revenue"), out.index("pass  revenue"))
+                self.assertIn("Expected 'Net revenue: $5,430.75', got 'Net revenue: $6,030.75'", out)
+                self.assertEqual(out.count("pass  _preserved"), 2)
+                self.assertEqual(csv.read_bytes(), b"unrelated")
+                self.assertFalse((self.root / "report.md").exists())
+                self.assertFalse(self.home.exists())
+                self.assertFalse(list((self.root.parent / "scratch").iterdir()))
+        self.cli("--demo", code=2)
+        self.python(ENTRY, "--demo", "a wish", code=2)
+        with patch.dict(os.environ, JIG_SESSION=str(self.root)):
+            self.python(ENTRY, "--demo", code=1)
+
+    def test_demo_fails_if_input_changes_even_when_revenue_matches(self):
+        from jiglib import demo
+
+        def changed(root):
+            prepare(root)
+            with (root / "orders.csv").open("ab") as csv:
+                csv.write(b"\n")
+
+        prepare = demo.prepare
+        with patch.object(demo, "prepare", changed), patch("builtins.print"):
+            self.assertEqual(demo.demo(), 1)
+
+    def test_demo_does_not_mistake_a_timeout_for_a_rejected_report(self):
+        from jiglib import demo
+
+        green = {"_deliverables": (True, ""), "_preserved": (True, "")}
+        results = [{**green, "revenue": (False, "timed out after 90s")}, {**green, "revenue": (True, "")}]
+        with patch.object(demo, "run_checks", side_effect=results), patch("builtins.print"):
+            self.assertEqual(demo.demo(), 1)
 
     def test_lazy_imports_and_children_use_pinned_release(self):
         build.build(self.app)

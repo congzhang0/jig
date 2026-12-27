@@ -656,12 +656,12 @@ class OpenSourceTests(IsolatedWish):
 
     def test_version_and_visual_assets(self):
         repo = ENTRY.parent
-        self.assertEqual(__version__, "0.1.0")
         pyproject = (repo / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('version = "0.1.0"', pyproject)
+        self.assertIn(f'version = "{__version__}"', pyproject)
         self.assertIn('dependencies = []', pyproject)
         self.assertIn('jig = "jig:main"', pyproject)
-        self.assertIn('jiglib = ["web/*"]', pyproject)
+        for asset in ("web/index.html", "web/style.css", "web/app.js", "orders.csv"):
+            self.assertIn(f'"{asset}"', pyproject)
         for wf in (".github/workflows/ci.yml", ".github/workflows/release.yml"):
             text = (repo / wf).read_text(encoding="utf-8")
             self.assertIn("ffmpeg", text, wf)
@@ -669,7 +669,7 @@ class OpenSourceTests(IsolatedWish):
         for asset in ("docs/assets/banner.svg", "docs/assets/dashboard.svg"):
             svg = (repo / asset).read_text(encoding="utf-8")
             self.assertIn("<svg", svg, asset)
-        self.assertIn("v0.1.0", (repo / "docs/assets/banner.svg").read_text(encoding="utf-8"))
+        self.assertIn(f"v{__version__}", (repo / "docs/assets/banner.svg").read_text(encoding="utf-8"))
         demo = (repo / "docs/assets/demo.gif").read_bytes()
         self.assertTrue(demo.startswith(b"GIF89a"))
         self.assertGreater(len(demo), 5000)
@@ -707,7 +707,7 @@ class OpenSourceTests(IsolatedWish):
         home_path = re.compile(r"(?:[A-Za-z]:\\Users\\|/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/)")
         secret_token = re.compile(r"\b(?:sk-ant-[A-Za-z0-9_-]{8,}|sk-proj-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")
         email_re = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
-        maintainer_files = {"pyproject.toml", "SECURITY.md", "CODE_OF_CONDUCT.md"}
+        maintainer_files = {"pyproject.toml", "SECURITY.md", "CODE_OF_CONDUCT.md", "PKG-INFO", "jig_loop.egg-info/PKG-INFO"}
 
         def allowed_domain(dom: str) -> bool:
             return dom in ("example.com", "example.org", "example.net") or dom.endswith((".example", ".invalid"))

@@ -4,5 +4,8 @@ __pycache__/
 /.env
 /dist/*.pyz
 /dist/*.pyz.sha256
+/dist/python/
+/build/
+/*.egg-info/
 .vscode/
 .idea/
