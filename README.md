@@ -146,7 +146,7 @@ Goal ─► Planner (files only) ─► Specialist Panel ─► Maker (protected
 - **Receipts are not proof of correctness.** They show that a tool returned the quoted passage in that session, not that the reviewer understood it or drew the right conclusion.
 - **Reviewers are models too.** Repeated reviews can share the same blind spot, especially with the same model. Checks are also written by a model, so read `.jig/checks/` for work that matters.
 - **Protection is rollback, not a security boundary.** The agent runs with your account's permissions. On Linux, `bwrap` separates processes only; it does not restrict files or network access.
-- **More verification costs more.** Planning, specialists, audits and reviews all use tokens. For a small change you can check yourself, running your agent directly is usually better.
+- **More verification costs more.** Planning, specialists, audits and reviews all use tokens. One live run of the 10-row [reconciliation example](examples/quickstart/README.md#one-recorded-run) took 67 minutes and about 9.6 million tokens, mostly cache reads in the session we inspected, even with a single acceptance review. For a small change you can check yourself, running your agent directly is usually better.
 - **No effectiveness benchmark yet.** We have no published data on defect detection, false alarms or cost compared with a plain agent loop.
 
 ---

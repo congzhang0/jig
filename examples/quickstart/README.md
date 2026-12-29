@@ -27,6 +27,19 @@ jig --root "$work" --check
 jig --root "$work" --web
 ```
 
+## One recorded run
+
+On 2026-12-29 we ran the command above (`--reviews 1`) once with jig 0.1.2,
+Claude Code 2.1.358 and Claude Opus 5.6 on Linux:
+
+- **Result:** accepted. The weekly and total figures match the answer below, and `orders.csv` was unchanged.
+- **Time:** 67 minutes.
+- **Usage:** 186 model requests and about 9.6 million tokens as jig counts them, including cached input. In the maker session, 86% were cache reads.
+
+This is one run of a tiny task, not a benchmark, and there was no comparison with
+running the agent alone. It shows that the loop completes, and that it is
+expensive for work this small. Your numbers will differ.
+
 ## What to look for
 
 1. **Duplicate order ID**: `ORD-1004` appears twice (`600.00` each) — must be flagged as an exception and counted once.

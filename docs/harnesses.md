@@ -21,7 +21,7 @@ Run `jig --list-harnesses` to see which CLIs are detected on your `PATH` and wha
 
 | Harness | Evidence so far |
 | --- | --- |
-| `claude` | Offline loop tests; every flag jig passes is accepted by Claude Code 2.1.358. |
+| `claude` | Offline loop tests, and one complete live run to acceptance with Claude Code 2.1.358 on Linux ([details](../examples/quickstart/README.md#one-recorded-run)). |
 | `command` | Offline loop tests and real subprocess execution. |
 | `codex` | Offline loop tests with simulated events. Arguments, startup and error events checked with `codex-cli` 0.166.0; no signed-in run has been completed. |
 | `gemini`, `opencode` | Offline loop tests with simulated events only. Not run with a real CLI. |

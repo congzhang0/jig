@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - The demo and documentation state that the sample data is made up and the mistake is planted. The previous "$600 mistake" headline could be read as real savings.
 - The README images show real `jig --demo` output and the real dashboard with sample data. They were mock-ups before.
+- The quickstart records one complete live run with Claude Code, including its time and token use.
 - Documentation covers what jig does not guarantee and what was tested for each harness. Codex, Gemini and OpenCode are labelled experimental.
 - `jig --web` warns that other accounts on the machine can reach the local dashboard.
 
