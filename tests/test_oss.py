@@ -478,6 +478,19 @@ class OpenSourceTests(IsolatedWish):
             self.assertEqual((result["is_error"], result["result"]), (True, text))
         self.assertEqual(gemini.normalize_events(json.dumps({"type": "error", "severity": "warning", "message": "slow"})), [])
 
+    def test_claude_result_is_found_whatever_the_users_verbose_setting(self):
+        claude = harness.get("claude")
+        settings, options = self.home / "none.json", dict(sid="s", resume=False, alone=False, strict_mcp=False)
+        for cmd in (claude.maker_cmd(settings, agents_json="{}", **options),
+                    claude.reviewer_cmd(settings, why="start", planning=True, observe=False, **options),
+                    claude.judge_cmd(settings, system_prompt="judge")):
+            self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
+            self.assertIn("--verbose", cmd)
+        events = [{"type": "system"}, {"type": "assistant", "message": {"id": "1", "content": []}},
+                  {"type": "result", "is_error": False, "result": "DONE", "num_turns": 1}]
+        for output in ("\n".join(map(json.dumps, events)), json.dumps(events), json.dumps(events[-1])):
+            self.assertEqual(claude.parse_result(output)["result"], "DONE")
+
     def test_unknown_harness_and_bad_numbers_fail_without_a_traceback(self):
         def run(*argv):
             with patch.object(sys, "argv", ["jig", *argv]), self.assertRaises(SystemExit) as caught:

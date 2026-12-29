@@ -123,7 +123,8 @@ class Harness:
         """Translate one stdout line into zero or more jig canonical stream events."""
         from .gateway import model_event
         event = model_event(raw_line)
-        return [event] if isinstance(event, dict) else []
+        # Claude Code prints one array of events for `--output-format json` when the user's settings enable verbose.
+        return [e for e in (event if isinstance(event, list) else [event]) if isinstance(e, dict)]
 
     def parse_result(self, output: str) -> dict:
         """Extract the final canonical result object from buffered stdout."""
@@ -155,6 +156,9 @@ class ClaudeHarness(Harness):
         "transcripts": True,
     }
 
+    # One event per line whatever the user's own verbose setting, so the final result survives a bounded buffer.
+    _STREAM = ("--output-format", "stream-json", "--verbose")
+
     def binary(self) -> str:
         return _find_binary("claude", (".exe", ".cmd"))
 
@@ -175,7 +179,7 @@ class ClaudeHarness(Harness):
 
     def maker_cmd(self, settings: Path, *, sid: str, resume: bool, alone: bool,
                   agents_json: str, strict_mcp: bool) -> list[str]:
-        cmd = [self.binary(), "-p", "--output-format", "json",
+        cmd = [self.binary(), "-p", *self._STREAM,
                "--permission-mode", "bypassPermissions", "--dangerously-skip-permissions"]
         if strict_mcp:
             cmd.append("--strict-mcp-config")
@@ -189,11 +193,10 @@ class ClaudeHarness(Harness):
 
     def reviewer_cmd(self, settings: Path, *, why: str, planning: bool, sid: str, resume: bool,
                      alone: bool, strict_mcp: bool, observe: bool) -> list[str]:
-        output = ["stream-json", "--verbose"] if observe else ["json"]
         tools = self._review_tools(why, planning)
         if strict_mcp and "--strict-mcp-config" not in tools:
             tools.append("--strict-mcp-config")
-        cmd = [self.binary(), "-p", "--output-format", *output, *tools,
+        cmd = [self.binary(), "-p", *self._STREAM, *tools,
                "--effort", "max", "--resume" if resume else "--session-id", sid]
         if alone:
             cmd += ["--disallowedTools", "Agent,Task,Workflow"]
@@ -208,7 +211,7 @@ class ClaudeHarness(Harness):
                 "--effort", "max", "--settings", str(settings), "--system-prompt", system_prompt]
 
     def judge_cmd(self, settings: Path, *, system_prompt: str) -> list[str]:
-        return [self.binary(), "-p", "--output-format", "json", "--tools", "", "--no-session-persistence",
+        return [self.binary(), "-p", *self._STREAM, "--tools", "", "--no-session-persistence",
                 "--effort", "max", "--system-prompt", system_prompt, "--settings", str(settings)]
 
     def trial_cmd(self, settings: Path, env: dict, *, target: str) -> list[str]:

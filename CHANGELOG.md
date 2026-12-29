@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [0.1.2] - 2026-12-29
 
 ### Fixed
+- Claude Code: with `"verbose": true` in the user's Claude settings, every maker, planning and judge session was treated as lost and restarted, wasting tokens. Found in a live run.
 - Codex: stop passing `--full-auto`, which current Codex releases reject. Codex maker, reviewer and trial sessions could not start.
 - Codex: a temporary "Reconnecting" error no longer fails a turn that later completes.
 - Codex: accept `cat -n` and similar viewers as file reads, and stop accepting `sed` commands that change what is shown or write files.
