@@ -30,7 +30,7 @@ def prepare(root: Path) -> None:
 
 
 def demo() -> int:
-    print("jig | Offline demo: two sample reports, real checks. No AI calls.")
+    print("jig | Offline demo: made-up data, a planted mistake, real checks. No AI calls.")
     with TemporaryDirectory(prefix="jig-demo-") as folder:
         root = Path(folder).resolve()
         prepare(root)
@@ -46,6 +46,6 @@ def demo() -> int:
             if results != {"revenue": expected_revenue, "_deliverables": (True, ""), "_preserved": (True, "")}:
                 print("Demo failed: unexpected check results.")
                 return 1
-    print("\nCaught the $600.00 overcount. orders.csv stayed unchanged (SHA-256).")
-    print("These were local checks, not a full agent review. Next: jig --doctor")
+    print("\nThe check rejected the planted $600.00 overcount. orders.csv stayed unchanged (SHA-256).")
+    print("This shows the check engine only, not an agent run or a review. Next: jig --doctor")
     return 0

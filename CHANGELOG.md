@@ -4,6 +4,24 @@ All notable changes to **jig** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-29
+
+### Fixed
+- Codex: stop passing `--full-auto`, which current Codex releases reject. Codex maker, reviewer and trial sessions could not start.
+- Codex: a temporary "Reconnecting" error no longer fails a turn that later completes.
+- Codex: accept `cat -n` and similar viewers as file reads, and stop accepting `sed` commands that change what is shown or write files.
+- Gemini and OpenCode: show the actual error message; Gemini warnings no longer count as failures.
+- Rule protection now handles records replaced by folders, links or hard links. Replacing `.jig/checks` with a link to a project folder could make the rollback delete project files.
+- `~/.jig` and dashboard uploads are created readable by your account only. The mission temp folder is never taken over from another account.
+- `--doctor` and the dashboard report process isolation as available only when `bwrap` can start.
+- `--web --host ::1` works. An unknown harness, an invalid port, a negative session limit and a missing `--check` directory give a clear error.
+
+### Changed
+- The demo and documentation state that the sample data is made up and the mistake is planted. The previous "$600 mistake" headline could be read as real savings.
+- The README images show real `jig --demo` output and the real dashboard with sample data. They were mock-ups before.
+- Documentation covers what jig does not guarantee and what was tested for each harness. Codex, Gemini and OpenCode are labelled experimental.
+- `jig --web` warns that other accounts on the machine can reach the local dashboard.
+
 ## [0.1.1] - 2026-12-27
 
 ### Added

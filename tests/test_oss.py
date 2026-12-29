@@ -6,8 +6,10 @@ import http.client
 import json
 import os
 import re
+import socket
 import sys
 import threading
+import unittest
 import zipfile
 from contextlib import closing, redirect_stdout
 from io import StringIO
@@ -402,6 +404,143 @@ class OpenSourceTests(IsolatedWish):
         self.assertIn("reviews must be", dashboard.web_start(self.root, "Ship it", reviews=0))
         self.assertIn("reviews must be", dashboard.web_start(self.root, "Ship it", reviews=6))
 
+    def test_protect_restores_replaced_folders_and_never_follows_links(self):
+        from jiglib import checks
+
+        source = self.root / "src/app.py"
+        runtime.write(source, "user work")
+        check, brief = self.j / "checks/a.py", self.j / "brief.json"
+
+        def swap(path, make):
+            runtime.clear_path(path)
+            path.unlink(missing_ok=True)
+            make(path)
+
+        cases = {
+            "brief.json is a folder": lambda: swap(brief, Path.mkdir),
+            "verdict.md is a new folder": lambda: (self.j / "verdict.md").mkdir(),
+            "a check is a folder": lambda: (swap(check, Path.mkdir), runtime.write(check / "x", "1")),
+            "checks is a file": lambda: swap(self.j / "checks", Path.touch),
+        }
+        if os.name != "nt":
+            cases.update({
+                "checks links to the source": lambda: swap(self.j / "checks", lambda p: p.symlink_to(source.parent)),
+                ".jig links to the source": lambda: (self.j.rename(self.root / "moved"), self.j.symlink_to(source.parent)),
+                "a check links to the source": lambda: swap(check, lambda p: p.symlink_to(source)),
+                "a check is a hard link to the source": lambda: swap(check, lambda p: os.link(source, p)),
+            })
+        for label, tamper in cases.items():
+            with self.subTest(label):
+                runtime.write(check, "assert True")
+                runtime.write(brief, "{}")
+                with checks.protect(self.root, maker=True) as touched:
+                    tamper()
+                self.assertTrue(touched)
+                self.assertFalse(self.j.is_symlink() or check.parent.is_symlink() or check.is_symlink())
+                self.assertEqual((check.read_text(), brief.read_text()), ("assert True", "{}"))
+                self.assertFalse((self.j / "verdict.md").exists())
+                self.assertEqual([(p.name, p.read_text()) for p in source.parent.iterdir()], [("app.py", "user work")])
+
+    def test_codex_commands_and_cli_errors_match_current_releases(self):
+        codex, gemini, opencode = (harness.get(n) for n in ("codex", "gemini", "opencode"))
+        options = dict(sid="s", resume=False, alone=False, strict_mcp=False)
+        settings = self.home / "none.json"
+        for cmd in (codex.maker_cmd(settings, agents_json="", **options),
+                    codex.reviewer_cmd(settings, why="audit", planning=False, observe=False, **options),
+                    codex.trial_cmd(settings, {}, target="a.py")):
+            self.assertNotIn("--full-auto", cmd)  # removed upstream; codex-cli 0.166 exits on it
+            self.assertEqual(cmd[cmd.index("--sandbox") + 1], "workspace-write")
+
+        def lines(*events):
+            return [json.dumps(e) for e in events]
+
+        retry = {"type": "error", "message": "Reconnecting... 1/5"}
+        said = {"type": "item.completed", "item": {"id": "1", "type": "agent_message", "text": "DONE"}}
+        done = {"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 1}}
+        with patch.dict(os.environ, JIG_HARNESS="codex"):
+            for stream, failed, text in (
+                (lines(retry, said, done), False, "DONE"),
+                (lines(retry), True, "Reconnecting... 1/5"),
+                (lines(retry, {"type": "turn.failed", "error": {"message": "401 Unauthorized"}}), True, "401 Unauthorized"),
+            ):
+                observed = evidence.Observations(self.root, {})
+                for line in stream:
+                    observed.consume(line)
+                for result in (codex.parse_result("\n".join(stream)), observed.final_result(0)):
+                    self.assertEqual((result["is_error"], result["result"]), (failed, text))
+
+        for adapter, event, text in (
+            (gemini, {"type": "error", "severity": "error", "message": "quota exhausted"}, "quota exhausted"),
+            (gemini, {"type": "result", "status": "error", "error": {"type": "x", "message": "quota exhausted"}}, "quota exhausted"),
+            (opencode, {"type": "error", "error": {"name": "APIError", "data": {"message": "no credit"}}}, "no credit"),
+        ):
+            result = adapter.parse_result(json.dumps(event))
+            self.assertEqual((result["is_error"], result["result"]), (True, text))
+        self.assertEqual(gemini.normalize_events(json.dumps({"type": "error", "severity": "warning", "message": "slow"})), [])
+
+    def test_unknown_harness_and_bad_numbers_fail_without_a_traceback(self):
+        def run(*argv):
+            with patch.object(sys, "argv", ["jig", *argv]), self.assertRaises(SystemExit) as caught:
+                jig.main()
+            return str(caught.exception)
+
+        with patch.dict(os.environ, JIG_HARNESS="bogus"):
+            for flag in ("--doctor", "--list-harnesses", "--web"):
+                message = run(flag)
+                self.assertIn("unknown harness 'bogus'", message)
+                self.assertIn("JIG_HARNESS", message)
+        for argv in (("--web", "--port", "99999"), ("--max-sessions", "-1", "goal"), ("--port", "x")):
+            self.assertEqual(run(*argv), "2")
+        self.assertIn("no such project directory", run("--root", str(self.root / "missing"), "--check"))
+
+    def test_isolation_status_reports_whether_bubblewrap_can_start(self):
+        with patch.object(config.sys, "platform", "linux"), patch.object(config.shutil, "which", return_value="/usr/bin/bwrap"):
+            with patch.object(runtime, "sandbox", return_value=[]):
+                blocked = config.diagnostics()["isolation"]
+            with patch.object(runtime, "sandbox", return_value=["bwrap"]):
+                works = config.diagnostics()["isolation"]
+        self.assertFalse(blocked["available"])
+        self.assertIn("cannot start", blocked["path"])
+        self.assertTrue(works["available"])
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_private_folders_and_temp_folder_ownership(self):
+        old = os.umask(0o022)
+        try:
+            runtime.register(self.root)
+            self.assertEqual(self.home.stat().st_mode & 0o777, 0o700)
+            dashboard.UPLOADS.mkdir()  # as an older version left it
+            dashboard.web_upload("a@example.invalid", StringIO(), 1)
+            self.assertEqual(dashboard.UPLOADS.stat().st_mode & 0o777, 0o700)
+        finally:
+            os.umask(old)
+        base = self.root.parent
+        temp, precious = base / "temp", base / "precious"
+        runtime.write(precious / "file", "keep")
+        runtime.own_temp(temp)
+        runtime.write(temp / "deep/file", "x")
+        (temp / "link").symlink_to(precious)
+        runtime.empty_temp(temp)
+        self.assertEqual(list(temp.iterdir()), [])
+        self.assertEqual((precious / "file").read_text(), "keep")
+        temp.rmdir()
+        temp.symlink_to(precious)
+        with self.assertRaises(OSError):
+            runtime.own_temp(temp)
+        temp.unlink()
+        runtime.own_temp(temp)
+        with patch.object(os, "getuid", return_value=os.getuid() + 1), self.assertRaises(OSError):
+            runtime.own_temp(temp)
+
+    def test_dashboard_listens_on_ipv6_loopback(self):
+        try:
+            server = dashboard.listen("::1", 0)
+        except SystemExit:
+            self.skipTest("no IPv6 loopback")
+        self.addCleanup(setattr, dashboard.Server, "address_family", socket.AF_INET)
+        with server:
+            self.assertEqual(server.server_address[0], "::1")
+
     def test_codex_read_path_security_and_all_five_harnesses_full_loop(self):
         from jiglib import panel
 
@@ -409,7 +548,8 @@ class OpenSourceTests(IsolatedWish):
         self.assertEqual(harness._codex_read_path("cat orders.csv"), "orders.csv")
         self.assertEqual(harness._codex_read_path('bash -lc "cat .jig/brief.json"'), ".jig/brief.json")
         self.assertEqual(harness._codex_read_path("sed -n '1,50p' report.md"), "report.md")
-        self.assertEqual(harness._codex_read_path("head -n 20 orders.csv"), "orders.csv")
+        for viewer in ("head -n 20", "cat -n", "nl -ba", "tail -c 9", "sed -ne 5p", "sed -n -e '1,$p'"):
+            self.assertEqual(harness._codex_read_path(f"{viewer} orders.csv"), "orders.csv", viewer)
         for unsafe in (
             "echo fake && cat orders.csv",
             "cat orders.csv | grep total",
@@ -418,6 +558,10 @@ class OpenSourceTests(IsolatedWish):
             "cat a.csv b.csv",
             "python -c \"print('total=100')\"",
             "bash -lc \"echo spoof; cat orders.csv\"",
+            "sed 's/1/2/' orders.csv",
+            "sed -n 's/1/2/p' orders.csv",
+            "sed -n '1w copy' orders.csv",
+            "sed --in-place=.bak s/a/b/ orders.csv",
         ):
             self.assertIsNone(harness._codex_read_path(unsafe), unsafe)
 
@@ -666,9 +810,8 @@ class OpenSourceTests(IsolatedWish):
             text = (repo / wf).read_text(encoding="utf-8")
             self.assertIn("ffmpeg", text, wf)
             self.assertIn("bubblewrap", text, wf)
-        for asset in ("docs/assets/banner.svg", "docs/assets/dashboard.svg"):
-            svg = (repo / asset).read_text(encoding="utf-8")
-            self.assertIn("<svg", svg, asset)
+        self.assertIn("<svg", (repo / "docs/assets/banner.svg").read_text(encoding="utf-8"))
+        self.assertTrue((repo / "docs/assets/dashboard.png").read_bytes().startswith(b"\x89PNG"))
         self.assertIn(f"v{__version__}", (repo / "docs/assets/banner.svg").read_text(encoding="utf-8"))
         demo = (repo / "docs/assets/demo.gif").read_bytes()
         self.assertTrue(demo.startswith(b"GIF89a"))
@@ -714,7 +857,10 @@ class OpenSourceTests(IsolatedWish):
 
         checked = 0
         for path in repo.rglob("*"):
-            if not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts or "dist" in path.parts or path.suffix in (".pyz", ".pyc", ".gif", ".png"):
+            top = path.relative_to(repo).parts[0]
+            if top.startswith(".") and top not in (".github", ".gitignore"):  # tool caches, not project files
+                continue
+            if not path.is_file() or "__pycache__" in path.parts or "dist" in path.parts or path.suffix in (".pyz", ".pyc", ".gif", ".png"):
                 continue
             rel = path.relative_to(repo).as_posix()
             text = path.read_text(encoding="utf-8", errors="replace")

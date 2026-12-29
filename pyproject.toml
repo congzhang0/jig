@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jig-loop"
-version = "0.1.1"
+version = "0.1.2"
 description = "A zero-dependency, verification-gated autonomous delivery loop around AI agent harnesses."
 readme = "docs/pypi.md"
 license = "MIT"

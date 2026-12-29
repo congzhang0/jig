@@ -32,7 +32,7 @@ from .gateway import Refused, choices, email_of, gateway_models, pick, sign_in, 
 from .prompts import KINDS
 from .runtime import (
     NOTIFY_LOG, event_time, goal_log, goal_met, goal_queue, load, owner_of, parse, pending_goal, private, read,
-    records, register, running, say, set_owner, stop_marker, write,
+    records, register, running, say, set_owner, stop_marker,
 )
 from .views import (
     CACHE_LOCK, MOVIES, WEB, is_privileged, web_disposable, web_file, web_index, web_mission, web_missions,
@@ -292,7 +292,8 @@ def expire_uploads():
 def web_upload(email, stream, size):
     if not 0 < size <= UPLOAD_MAX:
         return f"the project must be a zip of at most {UPLOAD_MAX >> 30} GB", None
-    UPLOADS.mkdir(parents=True, exist_ok=True)
+    runtime.private_dir(UPLOADS)
+    UPLOADS.chmod(0o700)  # also folders created by older versions
     expire_uploads()
     if len(WEB["uploads"]) >= 128:
         return "too many pending uploads; finish an existing import first", None
@@ -939,12 +940,13 @@ class Server(ThreadingHTTPServer):
 
 def listen(host, port):
     Server.allow_reuse_address = os.name != "nt"
+    Server.address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
     for p in [port] if port else [*range(8765, 8775), 0]:
         try:
             return Server((host, p), Web)
         except OSError as e:
             error = e
-    raise SystemExit(f"jig: cannot listen on {host}:{port} ({error}); pick another with --port")
+    raise SystemExit(f"jig: cannot listen on {host}:{port or 'any port'} ({error}); pick another with --port")
 
 
 def dashboard_address(host):
@@ -961,12 +963,13 @@ def dashboard_address(host):
 
 def announce_dashboard(root, port, local, url, identity, *, open_browser=True):
     try:
-        write(runtime.HOME / "dashboard.url", url)
+        private(runtime.HOME / "dashboard.url", url)
     except OSError:
         pass
     print(f"jig dashboard: {url}  (Ctrl+C quits it; wishes keep running)", flush=True)
     if local and local_auto_mode():
         print(f"  local single-user mode (no sign-in required); wishes go to {workspace_root() / '<name>'}", flush=True)
+        print("  other accounts on this machine can reach it too; if it is shared, run --set-admin-password first", flush=True)
     elif local:
         print(f"  this machine only; admin: {identity}; serve to a team with --host 0.0.0.0", flush=True)
     else:
@@ -996,8 +999,8 @@ def web(root, port, host, *, admin_view=False, open_browser=True):
     try:
         port = server.server_address[1]
         Web.hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"} if local else None
-        address = "127.0.0.1" if local else dashboard_address(host)
-        url = f"http://{address}:{port}/"
+        address = ("::1" if host == "::1" else "127.0.0.1") if local else dashboard_address(host)
+        url = f"http://[{address}]:{port}/" if ":" in address else f"http://{address}:{port}/"
         if admin_view:
             print(f"jig administrator view (read-only): {url}  (Ctrl+C quits it)", flush=True)
         else:

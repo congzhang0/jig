@@ -12,6 +12,8 @@ jig is intentionally restrained. Before proposing a change, please keep these in
 4. **Security by default** — No plaintext secrets returned to the browser, no symlink traversal in project/config reads, no unauthenticated network binding on non-loopback interfaces, and no hardcoded organization domains, IPs, or proprietary model names.
 5. **Offline-testable** — Every feature and bug fix must come with fast, deterministic offline unit tests that never hit live models, external networks, or the developer's `~/.jig`.
 
+6. **Honest claims** — Label sample data and simulations. Say what was tested, with which version, and what was not. Do not publish an effectiveness or savings figure without a reproducible measurement.
+
 ## Development setup
 
 ```bash
@@ -28,6 +30,10 @@ python build.py --verify
 # Full release gate (requires Node.js and FFmpeg on PATH)
 python build.py --release
 ```
+
+The README terminal image is rendered from real `jig --demo` output. If that
+output changes, regenerate it with `python docs/assets/render_demo.py` (needs
+Pillow; development only).
 
 ## Publishing a release
 
@@ -46,8 +52,6 @@ token is needed.
    OIDC write permission. If its setup fails, correct it and rerun the failed
    job, not the successful GitHub release.
 3. Confirm the published version with `uvx --from jig-loop==X.Y.Z jig --demo`.
-   After the first PyPI release, put the `uvx` command first in the README
-   and remove the pre-release wording.
 
 To reproduce the Python packaging step locally in a clean virtual environment:
 

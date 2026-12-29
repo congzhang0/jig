@@ -7,6 +7,7 @@ import random
 import re
 import shutil
 import signal
+import stat
 import struct
 import subprocess
 import sys
@@ -168,6 +169,49 @@ def read(p):
     return p.read_text(encoding="utf-8", errors="replace").strip() if p.exists() else ""
 
 
+def private_dir(p):
+    """Create a folder, and any missing parent, that only this account can open."""
+    if not p.parent.is_dir():
+        private_dir(p.parent)
+    p.mkdir(mode=0o700, exist_ok=True)
+
+
+def own_temp(path):
+    """Claim a predictable name in the shared temp folder. Never follow a link or use another account's folder."""
+    try:
+        os.mkdir(path, 0o700)
+    except FileExistsError:
+        st = os.lstat(path)
+        if not stat.S_ISDIR(st.st_mode) or hasattr(os, "getuid") and st.st_uid != os.getuid():
+            raise OSError(f"{path} belongs to another account or is not a folder; remove it or set TMPDIR") from None
+        os.chmod(path, 0o700)
+
+
+def empty_temp(path):
+    """Clear the mission's temp folder but keep the folder, so no other account can take its name."""
+    try:
+        entries = list(os.scandir(path))
+    except OSError:
+        entries = []
+    for entry in entries:
+        if entry.is_dir(follow_symlinks=False):
+            shutil.rmtree(entry.path, ignore_errors=True)
+        else:
+            try:
+                os.unlink(entry.path)
+            except OSError:
+                pass
+    own_temp(path)
+
+
+def clear_path(p):
+    """Remove a link, folder or special file standing where jig keeps a record; never follow the link."""
+    if p.is_dir() and not p.is_symlink():
+        shutil.rmtree(p)
+    elif os.path.lexists(p) and (p.is_symlink() or not p.is_file()):
+        p.unlink()
+
+
 def write(p, text):
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text, encoding="utf-8")
@@ -194,7 +238,7 @@ def show(root, **now):
 def register(root):
     try:
         if str(root) not in read(MISSIONS).splitlines():
-            MISSIONS.parent.mkdir(parents=True, exist_ok=True)
+            private_dir(MISSIONS.parent)
             with MISSIONS.open("a", encoding="utf-8") as f:  # appended, so two jigs starting at once cannot drop each other's line
                 f.write(f"{root}\n")
     except OSError:
@@ -203,7 +247,7 @@ def register(root):
 
 def private(p, text):
     """Write a file only this account can read (keys, sign-ins, config), whole or not at all."""
-    p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_dir(p.parent)
     tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
         f.write(text)
@@ -257,7 +301,7 @@ def retry_delay(root, seconds, stop=None):
 def auxiliary(root, budget=None, *, optional=False, render=0):
     """Short-lived OS locks. A crash releases the lease; don't queue speculative work before the maker. render: media job slots."""
     folder = HOME / "run"
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_dir(folder)
     while not STOP.is_set() and not (budget and budget.is_set()) and not pending_goal(root):
         for i in range(render or AUX_SLOTS):
             with (folder / (f"render-{i}.lock" if render else f"worker-{i}.lock")).open("a+b") as handle:
@@ -309,7 +353,7 @@ def lock(root):
 def starting(root):
     """One start or delete of a wish at a time, across dashboards: a resume must not swallow a new goal sent at the same moment."""
     path = goal_queue(root).with_suffix(".starting")
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_dir(path.parent)
     with path.open("a+b") as handle:
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1) if os.name == "nt" else fcntl.flock(handle, fcntl.LOCK_EX)
@@ -365,8 +409,8 @@ class Snapshot:
         path = destination or path
         path.parent.mkdir(parents=True, exist_ok=True)
         self.data.seek(start)
-        if path.is_symlink():
-            path.unlink()
+        clear_path(path)
+        path.unlink(missing_ok=True)  # a new file: the old one may be read-only or hard-linked to a project file
         with path.open("wb") as f:
             while size:
                 block = self.data.read(min(size, 128 << 10))

@@ -1,6 +1,6 @@
 # Agent Harnesses
 
-jig separates its **verification loop** (planning, check protection, specialist panels, evidence receipts, 3x acceptance gate) from the **underlying CLI agent harness** through `jiglib/harness.py`.
+jig separates its **verification loop** (planning, check protection, specialist panels, evidence receipts, repeated acceptance reviews) from the **underlying CLI agent harness** through `jiglib/harness.py`.
 
 ## Built-in harnesses
 
@@ -11,19 +11,28 @@ Run `jig --list-harnesses` to see which CLIs are detected on your `PATH` and wha
 | Harness | CLI | Status | `per_path_write_acl` | `read_only_tools` | `session_resume` | `subagents` | `stream_events` | `transcripts` |
 | --- | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`auto`** *(default)* | First installed CLI on `PATH` | Built-in | Inherits | Inherits | Inherits | Inherits | Yes | Inherits |
-| **`claude`** | `claude -p` (Claude Code) | **Verified** *(native tier)* | Yes | Yes | Yes | Yes | Yes | Yes |
-| **`command`** | Custom CLI (`JIG_HARNESS_CMD`) | **Verified** *(E2E tested)* | — | — | — | — | Yes | — |
-| **`codex`** | `codex exec --json --skip-git-repo-check` (OpenAI Codex CLI) | *Protocol-verified* *(live CLI community-tested)* | — | Yes (`--sandbox read-only`) | — | — | Yes | — |
-| **`gemini`** | `gemini -p --output-format stream-json --yolo` | *Protocol-verified* *(live CLI community-tested)* | — | — | — | — | Yes | — |
-| **`opencode`** | `opencode run --format json` (OpenCode) | *Protocol-verified* *(live CLI community-tested)* | — | — | — | — | Yes | — |
+| **`claude`** | `claude -p` (Claude Code) | Primary | Yes | Yes | Yes | Yes | Yes | Yes |
+| **`command`** | Custom CLI (`JIG_HARNESS_CMD`) | Subprocess-tested | — | — | — | — | Yes | — |
+| **`codex`** | `codex exec --json --skip-git-repo-check` (OpenAI Codex CLI) | *Experimental* | — | Yes (`--sandbox read-only`) | — | — | Yes | — |
+| **`gemini`** | `gemini -p --output-format stream-json --yolo` | *Experimental* | — | — | — | — | Yes | — |
+| **`opencode`** | `opencode run --format json` (OpenCode) | *Experimental* | — | — | — | — | Yes | — |
 
-> **Honest compatibility note:** `claude` is jig's full native tier (CLI flags verified against `claude 2.1.220`) and `command` is verified end-to-end with real subprocess execution. `codex` (including `--skip-git-repo-check` and safe single-file read receipt extraction), `gemini` (including streaming `delta: true` text chunks and `stats` tokens), and `opencode` (including `filePath` read receipts and multi-step `step_finish` token aggregation) all pass jig's full autonomous loop test suite (`start -> specialist panels -> build + tamper rollback -> audit -> slice -> accept`) against their documented JSONL stream schemas. Because upstream CLI flag/schema updates move quickly, community field reports and PRs for live Codex/Gemini/OpenCode releases are very welcome.
+### What has been tested
+
+| Harness | Evidence so far |
+| --- | --- |
+| `claude` | Offline loop tests; every flag jig passes is accepted by Claude Code 2.1.358. |
+| `command` | Offline loop tests and real subprocess execution. |
+| `codex` | Offline loop tests with simulated events. Arguments, startup and error events checked with `codex-cli` 0.166.0; no signed-in run has been completed. |
+| `gemini`, `opencode` | Offline loop tests with simulated events only. Not run with a real CLI. |
+
+The offline loop covers planning, specialist panels, building with rollback, audit, slice and acceptance, with scripted agent output. It cannot show that a current CLI still accepts the same flags or emits the same events. jig 0.1.0 and 0.1.1 are an example: they passed `--full-auto` to Codex, which current releases reject. Reports from live runs are welcome; please include the CLI version.
 
 ### Graceful capability degradation
 
-Even when a CLI harness does not expose native per-path write ACLs (`per_path_write_acl: false`), jig still enforces two independent filesystem-level safety nets:
+Even when a CLI harness does not expose native per-path write ACLs (`per_path_write_acl: false`), jig still applies two checks of its own:
 
-1. **`checks.protect()`** snapshots `.jig/goal.md`, `kind`, `brief.json`, `verdict.md`, and `.jig/checks/**` before every maker or check run and restores unauthorized mutations automatically.
+1. **`checks.protect()`** snapshots `.jig/goal.md`, `kind`, `brief.json`, `verdict.md`, and `.jig/checks/**` before every maker or check run and restores them afterwards.
 2. **`project.proof_stamp()`** hashes every project file before and after every review session; any unintended edit immediately invalidates the review and triggers a `dispute` investigation.
 
 ---

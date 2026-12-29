@@ -115,8 +115,7 @@ def session(root, label, role, res):
                 observed = Observations(root, doc) if verification(doc) or videos(doc) else None
             brief = build_prompt(restarted)
             sid, asked, lost, outages, budget, started, followup = str(uuid.uuid4()), 0, 0, 0, False, False, ASK
-            shutil.rmtree(os.environ["TMP"], ignore_errors=True)
-            os.makedirs(os.environ["TMP"], exist_ok=True)
+            runtime.empty_temp(os.environ["TMP"])
         go_on = started
         resume_flag = go_on and can_resume
         stdin_text = followup if resume_flag else (f"{build_prompt(False)}\n\n# Follow-up from jig\n{followup}" if go_on else brief)
@@ -138,6 +137,8 @@ def session(root, label, role, res):
             down = True
             rc, out = 1, f"no gateway key for {owner_of(root).get('owner')}: {e}" if isinstance(e, Refused) else f"cannot prepare session: {e}"
         finally:
+            for name in ("goal.md", "kind", "reviews"):  # a session may have left a link here: never write through it
+                runtime.clear_path(root / ".jig" / name)
             write(root / ".jig" / "goal.md", goal + "\n")
             write(root / ".jig" / "kind", mode + "\n")
             if reviews_raw:
