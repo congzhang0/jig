@@ -133,13 +133,25 @@ def protect(root, *records, maker=False, undo=True):
     checks = j / "checks"
     fixed = [j / name for name in ("goal.md", "kind", "reviews", "brief.json", "verdict.md", *records)]
     saved = Snapshot([*checks.rglob("*"), *fixed])
+    folders = {f for f in (j, checks) if f.is_dir() and not f.is_symlink()}
+    known = {f for f in [*checks.rglob("*"), *fixed] if f.is_dir()}
     touched = []
 
     def restore():
+        for folder in (j, checks):  # first: through a link, the clean-up below would delete the project's own files
+            if folder in folders and (folder.is_symlink() or not folder.is_dir()):
+                touched.append(folder.relative_to(root).as_posix())
+                folder.unlink(missing_ok=True)
+                folder.mkdir()
         for f in [*checks.rglob("*"), *fixed]:
-            if f not in saved.files and (f.is_file() or f.is_symlink()):
+            if f in saved.files or f in known or not os.path.lexists(f):
+                continue
+            if f.is_symlink() or not f.is_dir():
                 touched.append(f.relative_to(j).as_posix())
                 f.unlink()
+            elif f in fixed:
+                touched.append(f.relative_to(j).as_posix())
+                runtime.clear_path(f)
         for f, (_, size, digest) in saved.files.items():
             if f.is_symlink() or not f.is_file() or f.stat().st_size != size or file_digest(f) != digest:
                 touched.append(f.relative_to(j).as_posix())

@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from zipimport import zipimporter
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 
 def _installation() -> tuple[Path, Path | None]:

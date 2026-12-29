@@ -50,11 +50,20 @@ from jiglib.runtime import (
 )
 
 
+def whole(low, high=sys.maxsize):
+    """An argparse type: a whole number within bounds."""
+    def number(text):
+        if not low <= (n := int(text)) <= high:
+            raise argparse.ArgumentTypeError(f"must be at least {low}" if high == sys.maxsize else f"must be from {low} to {high}")
+        return n
+    return number
+
+
 def parse_args():
-    ap = argparse.ArgumentParser(prog="jig", description="Make a wish. jig drives an AI agent harness to deliver it and requires consecutive receipt-verified acceptance reviews (default: 3).")
+    ap = argparse.ArgumentParser(prog="jig", description="Make a wish. jig drives an AI agent harness to deliver it and requires consecutive acceptance reviews backed by tool results (default: 3).")
     ap.add_argument("--version", action="version", version=IDENTITY, help="show the release version and build ID")
     ap.add_argument("--self-test", action="store_true", help="check this installation offline, without opening a project or starting a server")
-    ap.add_argument("--demo", action="store_true", help="try real checks on two sample reports offline (no agent or project needed)")
+    ap.add_argument("--demo", action="store_true", help="run real checks on two made-up sample reports offline (no agent or project needed)")
     ap.add_argument("--doctor", action="store_true", help="inspect Python, agent harnesses, git, FFmpeg, process isolation and configuration")
     ap.add_argument("--init", action="store_true", help="interactive setup wizard writing private ~/.jig/config.json (mode 0600)")
     ap.add_argument("--list-harnesses", action="store_true", help="list registered agent harnesses, availability on PATH and capabilities")
@@ -64,7 +73,7 @@ def parse_args():
     ap.add_argument("--harness", help="agent harness to run (auto, claude, codex, gemini, opencode, command; default: auto)")
     ap.add_argument("--check", action="store_true", help="run the acceptance checks and exit (words given: only the checks whose names contain one)")
     ap.add_argument("--status", action="store_true", help="show wish status (this wish if --root or inside a wish, otherwise all registered wishes)")
-    ap.add_argument("--max-sessions", type=int, default=sys.maxsize, help="maker/reviewer session allowance, excluding specialists, judges and retries (default: no limit)")
+    ap.add_argument("--max-sessions", type=whole(0), default=sys.maxsize, help="maker/reviewer session allowance, excluding specialists, judges and retries (default: no limit)")
     ap.add_argument("--reviews", type=int, choices=range(MIN_REVIEWS, MAX_REVIEWS + 1), metavar="N",
                     help=f"consecutive acceptance reviews required before declaring done ({MIN_REVIEWS}-{MAX_REVIEWS}; default: 3)")
     ap.add_argument("--notify", action="store_true", help="send the wish's status to the configured webhook now without changing the log")
@@ -73,7 +82,7 @@ def parse_args():
     ap.add_argument("--set-admin-password", action="store_true", help="set or reset the dashboard admin password privately in a terminal")
     ap.add_argument("--admin-view", action="store_true", help="serve a read-only administrator dashboard on 127.0.0.1 without changing the team service")
     ap.add_argument("--host", default="127.0.0.1", help="dashboard address (default: 127.0.0.1, this machine only; 0.0.0.0 for the team)")
-    ap.add_argument("--port", type=int, help="dashboard port (default: 8765, or a free one if that is taken)")
+    ap.add_argument("--port", type=whole(0, 65535), help="dashboard port (default: 8765, or a free one if that is taken)")
     args = ap.parse_args()
     if args.self_test and len(sys.argv) != 2:
         ap.error("use --self-test on its own")
@@ -226,6 +235,13 @@ def main():
         except ValueError as e:
             raise SystemExit(f"jig: {e}") from None
         os.environ["JIG_HARNESS"] = args.harness
+    if args.list_harnesses or args.doctor or args.web or args.admin_view or not (args.init or args.status or args.check or args.notify or args.set_admin_password):
+        from jiglib.config import config_path
+        from jiglib.harness import current
+        try:
+            current()
+        except ValueError as e:
+            raise SystemExit(f"jig: {e}; correct JIG_HARNESS or \"harness\" in {config_path()}") from None
     if args.list_harnesses:
         return list_harnesses()
     if args.doctor:
@@ -323,6 +339,8 @@ def mission_command(root, args):
         return 0 if notify(root, log=False, **options) else 1
     if args.check:
         from jiglib.checks import report, run_checks
+        if not root.is_dir():
+            raise SystemExit(f"jig: no such project directory: {root}")
         res = run_checks(root, args.goal)
         print(report(res, brief=False))
         return 0 if res and passed(res) == len(res) else 1
@@ -372,8 +390,11 @@ def _run_locked(root, args, goal, cleanup):
             signal.signal(getattr(signal, sig), stop)
     runtime.sessions_left = args.max_sessions
     tmp = os.path.join(tempfile.gettempdir(), f"jig-{root.name}-{zlib.crc32(str(root).encode()):08x}")
+    try:
+        runtime.own_temp(tmp)
+    except OSError as e:
+        raise SystemExit(f"jig: cannot use the temp folder: {e}") from None
     os.environ.update(TMP=tmp, TEMP=tmp, TMPDIR=tmp)  # sessions and checks share one temp folder of the mission's own, emptied before every session
-    os.makedirs(tmp, exist_ok=True)
     cleanup.callback(shutil.rmtree, tmp, ignore_errors=True)
     write(root / ".jig" / ".gitignore", "*\n")
     if args.kind or goal and not (root / ".jig" / "kind").exists():

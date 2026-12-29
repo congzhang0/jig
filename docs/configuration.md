@@ -61,7 +61,7 @@ Settings resolve from highest to lowest priority:
 
 ## Dashboard modes
 
-- **Local-first mode (default)**: `jig --web` binds to `127.0.0.1:8765` with automatic local session sign-in when no team auth or admin password is set (while still enforcing `Host` checks, `HttpOnly` cookies, and CSRF tokens).
+- **Local-first mode (default)**: `jig --web` binds to `127.0.0.1:8765` with automatic local session sign-in when no team auth or admin password is set (while still enforcing `Host` checks, `HttpOnly` cookies, and CSRF tokens). Other accounts on the same machine can also open it and start agent runs as you; on a shared machine, set an administrator password first.
 - **Team / LAN mode**: Set an administrator password first (`jig --set-admin-password`) and pass `--host 0.0.0.0`. jig refuses to listen unauthenticated on non-loopback interfaces.
 - **Read-only operator viewer**: `jig --admin-view` opens a separate `127.0.0.1` read-only dashboard over SSH port forwarding without restarting running workers.
 
@@ -73,12 +73,12 @@ Settings resolve from highest to lowest priority:
 | --- | --- |
 | `jig.py` | CLI entry point (`--doctor`, `--init`, `--list-harnesses`, `--status`, `--check`, `--web`) and mission lifecycle |
 | `jiglib/demo/` | Offline reconciliation example, input CSV and independent revenue check |
-| `jiglib/runtime.py` | Process isolation (`bwrap` / Job Objects), file locks, atomic snapshots, log tailing |
+| `jiglib/runtime.py` | Process isolation (`bwrap` PID namespace / Job Objects), file locks, atomic snapshots, log tailing |
 | `jiglib/config.py` | Private `config.json`, overlay defaults, validation, environment diagnostics |
 | `jiglib/harness.py` | Harness registry (`auto` + `claude`, `codex`, `gemini`, `opencode`, `command`) and event normalization |
 | `jiglib/gateway.py` | Model selection, optional gateway/team auth, session env preparation |
 | `jiglib/project.py` | Brief validation, goal-start SHA-256 inventory, handoff fingerprints |
-| `jiglib/evidence.py` | Tool-call observation matching, inspection receipts, 3x acceptance gate |
+| `jiglib/evidence.py` | Tool-call observation matching, inspection receipts, acceptance gate |
 | `jiglib/checks.py` | Parallel Python checks, dual-vote `.md` judges, 3D `_views` verification |
 | `jiglib/panel.py` | Independent read-only specialist panels and objection adjudication |
 | `jiglib/sessions.py` | Maker/reviewer session orchestration, retries, isolated local trials |

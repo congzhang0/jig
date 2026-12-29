@@ -1,7 +1,7 @@
 include build.py deploy.py
 include CHANGELOG.md CODE_OF_CONDUCT.md CONTRIBUTING.md SECURITY.md
 include .github/workflows/ci.yml .github/workflows/release.yml
-include docs/*.md docs/assets/*.svg docs/assets/demo.gif
+include docs/*.md docs/assets/*.svg docs/assets/demo.gif docs/assets/dashboard.png docs/assets/render_demo.py
 include examples/harnesses/README.md examples/harnesses/generic-wrapper.sh
 include examples/quickstart/README.md
 include examples/site-overlay/site.json.example examples/site-overlay/workflows/image.json.example

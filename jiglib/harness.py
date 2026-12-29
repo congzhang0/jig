@@ -123,7 +123,8 @@ class Harness:
         """Translate one stdout line into zero or more jig canonical stream events."""
         from .gateway import model_event
         event = model_event(raw_line)
-        return [event] if isinstance(event, dict) else []
+        # Claude Code prints one array of events for `--output-format json` when the user's settings enable verbose.
+        return [e for e in (event if isinstance(event, list) else [event]) if isinstance(e, dict)]
 
     def parse_result(self, output: str) -> dict:
         """Extract the final canonical result object from buffered stdout."""
@@ -155,6 +156,9 @@ class ClaudeHarness(Harness):
         "transcripts": True,
     }
 
+    # One event per line whatever the user's own verbose setting, so the final result survives a bounded buffer.
+    _STREAM = ("--output-format", "stream-json", "--verbose")
+
     def binary(self) -> str:
         return _find_binary("claude", (".exe", ".cmd"))
 
@@ -175,7 +179,7 @@ class ClaudeHarness(Harness):
 
     def maker_cmd(self, settings: Path, *, sid: str, resume: bool, alone: bool,
                   agents_json: str, strict_mcp: bool) -> list[str]:
-        cmd = [self.binary(), "-p", "--output-format", "json",
+        cmd = [self.binary(), "-p", *self._STREAM,
                "--permission-mode", "bypassPermissions", "--dangerously-skip-permissions"]
         if strict_mcp:
             cmd.append("--strict-mcp-config")
@@ -189,11 +193,10 @@ class ClaudeHarness(Harness):
 
     def reviewer_cmd(self, settings: Path, *, why: str, planning: bool, sid: str, resume: bool,
                      alone: bool, strict_mcp: bool, observe: bool) -> list[str]:
-        output = ["stream-json", "--verbose"] if observe else ["json"]
         tools = self._review_tools(why, planning)
         if strict_mcp and "--strict-mcp-config" not in tools:
             tools.append("--strict-mcp-config")
-        cmd = [self.binary(), "-p", "--output-format", *output, *tools,
+        cmd = [self.binary(), "-p", *self._STREAM, *tools,
                "--effort", "max", "--resume" if resume else "--session-id", sid]
         if alone:
             cmd += ["--disallowedTools", "Agent,Task,Workflow"]
@@ -208,7 +211,7 @@ class ClaudeHarness(Harness):
                 "--effort", "max", "--settings", str(settings), "--system-prompt", system_prompt]
 
     def judge_cmd(self, settings: Path, *, system_prompt: str) -> list[str]:
-        return [self.binary(), "-p", "--output-format", "json", "--tools", "", "--no-session-persistence",
+        return [self.binary(), "-p", *self._STREAM, "--tools", "", "--no-session-persistence",
                 "--effort", "max", "--system-prompt", system_prompt, "--settings", str(settings)]
 
     def trial_cmd(self, settings: Path, env: dict, *, target: str) -> list[str]:
@@ -225,8 +228,23 @@ class ClaudeHarness(Harness):
 
 
 _SHELL_META = re.compile(r"[;&|><`\r\n]|\$\(")
-_READ_CMDS = {"cat", "head", "tail", "nl", "less", "more", "bat", "type", "get-content", "gc"}
-_VALUE_FLAGS = {"-n", "-c", "--lines", "--bytes", "-s", "-b", "-v", "-i", "-w", "-TotalCount", "-Head", "-Tail", "-First", "-Last"}
+# Viewers whose output is the file itself, each with the flags that take a separate value.
+_READ_CMDS = {
+    "cat": set(), "nl": {"-b", "-d", "-f", "-h", "-i", "-l", "-n", "-s", "-v", "-w"},
+    "head": {"-n", "-c", "--lines", "--bytes"}, "tail": {"-n", "-c", "--lines", "--bytes"},
+    "less": set(), "more": {"-n"}, "bat": {"-r", "--line-range", "-l", "--language", "--style", "--color", "--paging"},
+    "type": set(), "get-content": {"-totalcount", "-head", "-tail", "-first", "-last", "-encoding"},
+}
+_READ_CMDS["gc"] = _READ_CMDS["get-content"]
+_SED_PRINT = re.compile(r"(?:\d+|\$)(?:,(?:\d+|\$))?p")  # sed can also rewrite its output or write files
+
+
+def _error_text(value, fallback: str) -> str:
+    """The readable message of a CLI error, which may be text or a (nested) object."""
+    if isinstance(value, dict):
+        nested = value.get("data")
+        return str(value.get("message") or (nested.get("message") if isinstance(nested, dict) else "") or value.get("name") or fallback)
+    return str(value or fallback)
 
 
 def _codex_read_path(command: str) -> str | None:
@@ -257,26 +275,16 @@ def _codex_read_path(command: str) -> str | None:
     prog = Path(tokens[0]).name.lower()
     args = tokens[1:]
     if prog == "sed":
-        # Allow read-only `sed -n '<range>p' <file>` (never `-i` in-place edits).
-        if not args or any(a == "-i" or a.startswith("-i") or a == "--in-place" for a in args):
+        # Only `sed -n '<lines>p' <file>` shows the file unchanged.
+        if args[:1] == ["-n"]:
+            args = args[1:]
+            if args[:1] == ["-e"]:
+                args = args[1:]
+        elif args[:1] == ["-ne"]:
+            args = args[1:]
+        else:
             return None
-        files, i = [], 0
-        skip_script = True
-        while i < len(args):
-            a = args[i]
-            if a in ("-e", "-f"):
-                skip_script = False
-                i += 2
-                continue
-            if a.startswith("-"):
-                i += 1
-                continue
-            if skip_script:
-                skip_script = False
-            else:
-                files.append(a)
-            i += 1
-        return files[0] if len(files) == 1 else None
+        return args[1] if len(args) == 2 and _SED_PRINT.fullmatch(args[0]) and not args[1].startswith("-") else None
     if prog not in _READ_CMDS:
         return None
     files, i = [], 0
@@ -285,7 +293,7 @@ def _codex_read_path(command: str) -> str | None:
         if a == "--":
             files.extend(args[i + 1:])
             break
-        if a in _VALUE_FLAGS:
+        if (a.lower() if prog in ("get-content", "gc") else a) in _READ_CMDS[prog]:
             i += 2
             continue
         if a.startswith("-"):
@@ -324,14 +332,14 @@ class CodexHarness(Harness):
 
     def maker_cmd(self, settings: Path, *, sid: str, resume: bool, alone: bool,
                   agents_json: str, strict_mcp: bool) -> list[str]:
-        return [self.binary(), "exec", "--json", "--full-auto", "--sandbox", "workspace-write",
+        return [self.binary(), "exec", "--json", "--sandbox", "workspace-write",
                 "--skip-git-repo-check", *self._model_flags(settings), "-"]
 
     def reviewer_cmd(self, settings: Path, *, why: str, planning: bool, sid: str, resume: bool,
                      alone: bool, strict_mcp: bool, observe: bool) -> list[str]:
         # Reviewers write .jig/brief.json, .jig/notes.md, .jig/checks/, and .jig/verdict.md;
         # proof_stamp() rejects any unintended mutation to project deliverables.
-        return [self.binary(), "exec", "--json", "--full-auto", "--sandbox", "workspace-write",
+        return [self.binary(), "exec", "--json", "--sandbox", "workspace-write",
                 "--skip-git-repo-check", *self._model_flags(settings), "-"]
 
     def specialist_cmd(self, settings: Path, env: dict, *, system_prompt: str) -> list[str]:
@@ -343,7 +351,7 @@ class CodexHarness(Harness):
                 "--skip-git-repo-check", *self._model_flags(settings), "-"]
 
     def trial_cmd(self, settings: Path, env: dict, *, target: str) -> list[str]:
-        return [self.binary(), "exec", "--json", "--full-auto", "--sandbox", "workspace-write",
+        return [self.binary(), "exec", "--json", "--sandbox", "workspace-write",
                 "--skip-git-repo-check", *self._model_flags(settings), "-"]
 
     def session_env(self, base_env: dict, *, role: str = "", sid: str = "",
@@ -405,8 +413,7 @@ class CodexHarness(Harness):
                 },
             }}]
         if kind in ("turn.failed", "error"):
-            err = event.get("error")
-            msg = err.get("message") if isinstance(err, dict) else str(err or event.get("message") or "codex error")
+            msg = _error_text(event.get("error") or event.get("message"), "codex error")
             return [{"type": "result", "is_error": True, "result": msg, "terminal_reason": "api_error"}]
         return []
 
@@ -425,6 +432,7 @@ class CodexHarness(Harness):
                 if item.get("type") == "agent_message" and isinstance(item.get("text"), str):
                     messages.append(item["text"])
             elif kind == "turn.completed":
+                error_msg = ""  # an earlier "Reconnecting..." error was only temporary
                 turns += 1
                 u = event.get("usage") if isinstance(event.get("usage"), dict) else {}
                 model = config.current()["preferred_model"] or "codex"
@@ -433,8 +441,7 @@ class CodexHarness(Harness):
                 bucket["cacheReadInputTokens"] += int(u.get("cached_input_tokens") or 0)
                 bucket["outputTokens"] += int(u.get("output_tokens") or 0)
             elif kind in ("turn.failed", "error"):
-                err = event.get("error")
-                error_msg = err.get("message") if isinstance(err, dict) else str(err or event.get("message") or "codex error")
+                error_msg = _error_text(event.get("error") or event.get("message"), "codex error")
         if error_msg:
             return {"type": "result", "is_error": True, "result": error_msg, "num_turns": turns,
                     "modelUsage": usage, "terminal_reason": "api_error"}
@@ -546,7 +553,7 @@ class GeminiHarness(Harness):
             model = str(event.get("model") or config.current()["preferred_model"] or "gemini")
             err = event.get("error")
             failed = bool(err) or event.get("status") == "error" or (isinstance(event.get("exit_code"), int) and event["exit_code"] != 0)
-            text = str(err or event.get("response") or event.get("text") or "")
+            text = _error_text(err, "gemini error") if err else str(event.get("response") or event.get("text") or "")
             return [{"type": "result", "is_error": failed, "result": text,
                      "num_turns": int(mstats.get("turns") or stats.get("turns") or 1),
                      "modelUsage": {model: {"inputTokens": in_tok, "cacheReadInputTokens": cache_tok, "outputTokens": out_tok}}}]
@@ -556,8 +563,9 @@ class GeminiHarness(Harness):
                 block["delta"] = True
             return [{"type": "assistant", "message": {"id": "gemini-msg", "content": [block]}}]
         if kind == "error":
-            err = event.get("error")
-            msg = err.get("message") if isinstance(err, dict) else str(err or "gemini error")
+            if event.get("severity") == "warning":
+                return []
+            msg = _error_text(event.get("error") or event.get("message"), "gemini error")
             return [{"type": "result", "is_error": True, "result": msg, "terminal_reason": "api_error"}]
         return []
 
@@ -579,7 +587,7 @@ class GeminiHarness(Harness):
                 cache_tok = int(stats.get("cached") or stats.get("cache_read_tokens") or 0)
                 model = config.current()["preferred_model"] or "gemini"
                 err = event.get("error")
-                return {"type": "result", "is_error": bool(err), "result": str(err or event.get("response") or ""),
+                return {"type": "result", "is_error": bool(err), "result": _error_text(err, "gemini error") if err else str(event.get("response") or ""),
                         "num_turns": int(mstats.get("turns") or stats.get("turns") or 1),
                         "modelUsage": {model: {"inputTokens": in_tok, "cacheReadInputTokens": cache_tok, "outputTokens": out_tok}}}
             else:
@@ -713,8 +721,7 @@ class OpenCodeHarness(Harness):
                      "result": str(event.get("result") or ""), "num_turns": int(event.get("num_turns") or 1),
                      "modelUsage": event.get("modelUsage") if isinstance(event.get("modelUsage"), dict) else {}}]
         if kind == "error":
-            err = event.get("error")
-            msg = err.get("message") if isinstance(err, dict) else str(err or event.get("message") or "opencode error")
+            msg = _error_text(event.get("error") or event.get("message"), "opencode error")
             return [{"type": "result", "is_error": True, "result": msg, "terminal_reason": "api_error"}]
         return []
 

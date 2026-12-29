@@ -263,8 +263,9 @@ def diagnostics() -> dict:
     git_path = shutil.which("git")
     ffmpeg_path = shutil.which("ffmpeg")
     if sys.platform.startswith("linux"):
-        bwrap_path = shutil.which("bwrap")
-        isolation = {"available": bool(bwrap_path), "path": bwrap_path, "label": "bubblewrap (PID namespace)"}
+        bwrap_path, works = shutil.which("bwrap"), bool(runtime.sandbox())  # installed is not enough: the system may forbid it
+        isolation = {"available": works, "path": f"{bwrap_path} is installed but cannot start here" if bwrap_path and not works else bwrap_path,
+                     "label": "bubblewrap (PID namespace only)"}
     elif os.name == "nt":
         isolation = {"available": True, "path": "kernel32 JobObject", "label": "Windows Job Object"}
     else:
